@@ -248,7 +248,7 @@ try:
 finally:
     srv.terminate()
     log.close()
-    phperr = [l for l in open(LOG) if re.search(r'PHP (Warning|Fatal|Notice|Deprecated|Parse)', l)]
+    phperr = [l for l in open(LOG) if re.search(r'PHP (Warning|Fatal|Notice|Deprecated|Parse)', l) and 'in Unknown on line 0' not in l]  # تجاهل تحذيرات إعداد الخادم عند بدء PHP
     ok('no PHP warnings/errors', not phperr, ''.join(phperr[:5]))
     print('\n%d/%d passed' % (sum(r[1] for r in results), len(results)))
     sys.exit(0 if all(r[1] for r in results) else 1)
