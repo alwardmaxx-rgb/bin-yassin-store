@@ -1,0 +1,47 @@
+<?php $cats_nav = categories(); $cc = cart_count(); $cu = customer(); $cur = currency(); ?>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e(($title ?? '') !== setting('store_name', 'بن ياسين') ? ($title ?? '') . ' | ' . setting('store_name', 'بن ياسين') : setting('store_name', 'بن ياسين') . ' | ' . setting('tagline', 'بيتك أسهل')) ?></title>
+<meta name="description" content="<?= e(setting('meta_description', 'متجر بن ياسين للأدوات المنزلية: أدوات المطبخ والتنظيف والتخزين والتقديم بأفضل الأسعار.')) ?>">
+<meta name="theme-color" content="#001745">
+<link rel="icon" href="<?= asset('assets/img/favicon.png') ?>">
+<link rel="preload" href="<?= base() ?>/assets/fonts/Cairo-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="<?= asset('assets/css/store.css') ?>">
+</head>
+<body>
+<a class="sr" href="#main">تخطَّ إلى المحتوى</a>
+<div class="topbar"><div class="wrap">
+  <span class="hide-m"><?= e(setting('topbar_text', 'توصيل لجميع المحافظات | الدفع عند الاستلام')) ?></span>
+  <span>للطلب واتساب: <b class="num"><?= e(setting('phone_orders', '785566941')) ?></b></span>
+  <span class="cur" aria-label="العملة">
+    <a href="?<?= e(http_build_query(['cur' => 'YER'])) ?>" class="<?= $cur === 'YER' ? 'on' : '' ?>">ر.ي</a>
+    <a href="?<?= e(http_build_query(['cur' => 'SAR'])) ?>" class="<?= $cur === 'SAR' ? 'on' : '' ?>">ر.س</a>
+  </span>
+</div></div>
+<header class="hdr"><div class="wrap">
+  <a class="logo" href="<?= url() ?>" aria-label="<?= e(setting('store_name', 'بن ياسين')) ?>"><img src="<?= asset('assets/img/logo-light.png') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="120" height="52"></a>
+  <form class="search" action="<?= base() ?>/index.php" role="search">
+    <input type="hidden" name="p" value="shop">
+    <label class="sr" for="q">ابحث</label>
+    <input id="q" type="search" name="q" value="<?= e($_GET['q'] ?? '') ?>" placeholder="ابحث عن قدر، علب تخزين، ممسحة…">
+    <button type="submit">بحث</button>
+  </form>
+  <nav class="hacts" aria-label="الحساب والسلة">
+    <a class="hbtn" href="<?= url($cu ? 'account' : 'login') ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="lbl"><?= $cu ? e(mb_strimwidth($cu['name'], 0, 14, '…')) : 'دخول' ?></span></a>
+    <a class="hbtn cartbtn" href="<?= url('cart') ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17" cy="20.5" r="1.3"/></svg><span class="lbl">السلة</span><span class="badge"><?= $cc ?></span></a>
+  </nav>
+</div></header>
+<nav class="nav" aria-label="الأقسام"><div class="wrap">
+  <a href="<?= url() ?>" class="<?= ($_GET['p'] ?? 'home') === 'home' ? 'on' : '' ?>">الرئيسية</a>
+  <a href="<?= url('shop', ['sale' => 1]) ?>" class="hot">العروض</a>
+  <a href="<?= url('shop', ['bundle' => 1]) ?>">الباقات</a>
+  <?php foreach ($cats_nav as $nc): ?>
+  <a href="<?= url('shop', ['c' => $nc['id']]) ?>" class="<?= (int)($_GET['c'] ?? 0) === (int)$nc['id'] ? 'on' : '' ?>"><?= e($nc['name']) ?></a>
+  <?php endforeach; ?>
+  <a href="<?= url('track') ?>">تتبع طلبك</a>
+</div></nav>
+<div class="flashes"><?= flashes() ?></div>
+<main id="main">

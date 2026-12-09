@@ -1,0 +1,8 @@
+# قاعدة البيانات والملفات المرفوعة لا تُرفع إلى GitHub
+data/*.sqlite*
+uploads/products/*/
+uploads/receipts/*/
+!uploads/products/index.html
+tests/shots/
+*.log
+.DS_Store

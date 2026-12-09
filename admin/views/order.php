@@ -1,0 +1,45 @@
+<?php
+$actions = '<a class="btn btn-g" href="' . aurl('invoice', ['id' => $o['id']]) . '" target="_blank">طباعة الفاتورة</a>'
+  . '<a class="btn btn-g" href="' . e('https://wa.me/' . preg_replace('/\D/', '', (str_starts_with($o['phone'], '7') ? '967' : '') . $o['phone']) . '?text=' . rawurlencode('مرحباً ' . $o['name'] . '، بخصوص طلبك ' . $o['number'] . ' من ' . setting('store_name', 'بن ياسين'))) . '" target="_blank" rel="noopener">مراسلة العميل واتساب</a>';
+require __DIR__ . '/_top.php';
+$m = fn($v) => money((int)$v, 'YER');
+?>
+<div class="cols">
+  <div>
+    <div class="card"><h2>المنتجات <span class="pill <?= e($o['status']) ?>"><?= e(status_label($o['status'])) ?></span></h2>
+      <div class="tbl"><table><thead><tr><th>المنتج</th><th>السعر</th><th>الكمية</th><th class="n">الإجمالي</th></tr></thead><tbody>
+      <?php foreach ($items as $i): ?><tr><td><b><?= e($i['name']) ?></b><?php if ($i['options']): ?><div class="hint"><?= e($i['options']) ?></div><?php endif; ?></td><td><?= $m($i['price']) ?></td><td><?= (int)$i['qty'] ?></td><td class="n"><?= $m($i['line_total']) ?></td></tr><?php endforeach; ?>
+      </tbody><tfoot>
+        <tr><td colspan="3">المجموع</td><td class="n"><?= $m($o['subtotal']) ?></td></tr>
+        <?php if ($o['discount']): ?><tr><td colspan="3">الخصم (<?= e($o['coupon_code']) ?>)</td><td class="n" style="color:var(--ok)">− <?= $m($o['discount']) ?></td></tr><?php endif; ?>
+        <tr><td colspan="3">التوصيل (<?= e($o['zone_name']) ?>)</td><td class="n"><?= $m($o['delivery_fee']) ?></td></tr>
+        <tr><td colspan="3"><b>الإجمالي</b></td><td class="n"><b style="font-size:18px"><?= $m($o['total']) ?></b><?php if ($o['currency'] === 'SAR'): ?><div class="hint">اختار العميل الريال السعودي: <?= money((int)$o['total'], 'SAR', (float)$o['rate']) ?> (سعر الصرف <?= e((float)$o['rate']) ?>)</div><?php endif; ?></td></tr>
+      </tfoot></table></div>
+    </div>
+    <div class="card"><h2>العميل والتوصيل</h2>
+      <div class="g2">
+        <div><label>الاسم</label><?= e($o['name']) ?><?= $cust ? ' <span class="pill">عميل مسجل</span>' : '' ?></div>
+        <div><label>الجوال</label><span class="num"><?= e($o['phone']) ?></span></div>
+        <div><label>المنطقة</label><?= e($o['zone_name']) ?></div>
+        <div><label>العنوان</label><?= e($o['address']) ?></div>
+      </div>
+      <?php if ($o['notes']): ?><div style="margin-top:10px"><label>ملاحظات العميل</label><?= nl2br(e($o['notes'])) ?></div><?php endif; ?>
+    </div>
+    <?php if ($o['receipt_path']): ?>
+    <div class="card receipt"><h2>إيصال التحويل <a class="btn btn-g btn-s" target="_blank" href="<?= aurl('receipt', ['id' => $o['id']]) ?>">فتح بالحجم الكامل</a></h2><img src="<?= aurl('receipt', ['id' => $o['id']]) ?>" alt="إيصال التحويل" loading="lazy"></div>
+    <?php endif; ?>
+  </div>
+  <aside>
+    <form class="card" method="post"><?= csrf_field() ?>
+      <h2>تحديث الطلب</h2>
+      <div class="f"><label for="status">حالة الطلب</label><select id="status" name="status" <?= $o['status'] === 'cancelled' ? 'disabled' : '' ?>><?php foreach (ORDER_STATUSES as $k => $l): ?><option value="<?= $k ?>" <?= $o['status'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select><div class="hint">عند الإلغاء تُرجع الكميات إلى المخزون تلقائياً.</div></div>
+      <div class="f"><label for="ps">حالة الدفع</label><select id="ps" name="payment_status"><?php foreach (PAYMENT_STATUSES as $k => $l): ?><option value="<?= $k ?>" <?= $o['payment_status'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select><div class="hint">طريقة الدفع: <?= e(PAYMENT_METHODS[$o['payment']] ?? '') ?></div></div>
+      <div class="f"><label for="note">ملاحظة داخلية (اختياري)</label><textarea id="note" name="note" style="min-height:70px"></textarea></div>
+      <button class="btn btn-o" style="width:100%">حفظ</button>
+    </form>
+    <div class="card"><h2>سجل الطلب</h2><div class="log">
+      <?php foreach ($log as $l): ?><div><b><?= e(status_label((string)$l['status'])) ?></b> <?= e($l['note']) ?><small class="num"><?= e(substr($l['created_at'], 0, 16)) ?><?= $l['admin'] ? ' | ' . e($l['admin']) : '' ?></small></div><?php endforeach; ?>
+    </div></div>
+  </aside>
+</div>
+<?php require __DIR__ . '/_bot.php'; ?>

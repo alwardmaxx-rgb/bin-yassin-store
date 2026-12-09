@@ -1,0 +1,13 @@
+{
+  "name": "متجر بن ياسين",
+  "image": "mcr.microsoft.com/devcontainers/php:1-8.3-bookworm",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "المتجر", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "chmod -R 775 data uploads",
+  "postAttachCommand": "php -S 0.0.0.0:8080 -t .",
+  "customizations": {
+    "vscode": { "extensions": ["bmewburn.vscode-intelephense-client"] }
+  }
+}
