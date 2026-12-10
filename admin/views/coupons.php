@@ -2,7 +2,7 @@
 <div class="cols">
   <div class="card" style="padding:0"><div class="tbl"><table><thead><tr><th>الكود</th><th>الخصم</th><th>الحد الأدنى</th><th>الاستخدام</th><th>ينتهي</th><th>الحالة</th><th></th></tr></thead><tbody>
   <?php foreach ($items as $c): $exp = $c['expires'] && $c['expires'] < now(); ?>
-  <tr><td><b class="num"><?= e($c['code']) ?></b></td>
+  <tr><td><b class="num"><?= e($c['code']) ?></b><?php if ($c['influencer']): ?><div class="hint"><?= e($c['influencer']) ?> (<?= (int)$c['commission'] ?>%)</div><?php endif; ?></td>
     <td><?= $c['type'] === 'fixed' ? money((int)$c['value'], 'YER') : (int)$c['value'] . '%' ?></td>
     <td><?= (int)$c['min_total'] ? money((int)$c['min_total'], 'YER') : '—' ?></td>
     <td><?= (int)$c['used'] ?><?= $c['max_uses'] !== null ? ' / ' . (int)$c['max_uses'] : '' ?></td>
@@ -24,6 +24,10 @@
     <div class="g2">
       <div class="f"><label for="max_uses">عدد الاستخدامات</label><input id="max_uses" type="number" min="1" name="max_uses" value="<?= e($edit['max_uses'] ?? '') ?>" placeholder="بلا حد"></div>
       <div class="f"><label for="expires">ينتهي في</label><input id="expires" type="date" name="expires" value="<?= e(substr((string)($edit['expires'] ?? ''), 0, 10)) ?>"></div>
+    </div>
+    <div class="g2">
+      <div class="f"><label for="influencer">اسم المؤثر (اختياري)</label><input id="influencer" type="text" name="influencer" value="<?= e($edit['influencer'] ?? '') ?>"></div>
+      <div class="f"><label for="commission">عمولته %</label><input id="commission" type="number" min="0" max="50" name="commission" value="<?= e($edit['commission'] ?? '0') ?>"></div>
     </div>
     <label class="chk"><input type="checkbox" name="active" value="1" <?= (int)($edit['active'] ?? 1) ? 'checked' : '' ?>> فعّال</label>
     <button class="btn btn-o" style="margin-top:10px">حفظ</button> <?php if ($edit): ?><a class="btn btn-g" href="<?= aurl('coupons') ?>">إلغاء</a><?php endif; ?>

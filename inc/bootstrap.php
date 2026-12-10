@@ -33,6 +33,9 @@ require ROOT . '/inc/orders.php';
 require ROOT . '/inc/pages.php';
 require ROOT . '/inc/notify.php';
 require ROOT . '/inc/seo.php';
+require ROOT . '/inc/stock.php';
+require ROOT . '/inc/messaging.php';
+require ROOT . '/inc/growth.php';
 
 ensure_schema();
 ensure_default_pages();

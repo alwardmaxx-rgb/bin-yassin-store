@@ -15,6 +15,18 @@
   <div class="kpi"><span>رسوم التوصيل</span><b><?= money((int)$tot['f'], 'YER') ?></b></div>
   <div class="kpi"><span>طلبات ملغاة</span><b><?= $cancelled ?></b></div>
 </div>
+<?php $pr = $profit; $gross = $pr['revenue'] - $pr['cogs']; $net = $gross - $pr['expenses']; ?>
+<div class="card"><h2>الأرباح</h2>
+  <div class="kpis" style="margin:0">
+    <div class="kpi"><span>المبيعات بعد الخصومات</span><b><?= money($pr['revenue'], 'YER') ?></b></div>
+    <div class="kpi"><span>تكلفة البضاعة المباعة</span><b><?= money($pr['cogs'], 'YER') ?></b></div>
+    <div class="kpi"><span>إجمالي الربح</span><b><?= money($gross, 'YER') ?></b><a><?= $pr['revenue'] ? round($gross * 100 / $pr['revenue']) : 0 ?>% هامش</a></div>
+    <div class="kpi"><span>المصروفات</span><b><?= money($pr['expenses'], 'YER') ?></b><a href="<?= aurl('expenses') ?>">إدارة ←</a></div>
+    <div class="kpi o"><span>صافي الربح</span><b style="color:<?= $net < 0 ? 'var(--err)' : 'var(--ok)' ?>"><?= money($net, 'YER') ?></b></div>
+  </div>
+  <?php if ($pr['nocost']): ?><p class="hint" style="margin-top:8px;color:var(--warn)">تنبيه: <?= (int)$pr['nocost'] ?> منتج مباع بدون «تكلفة شراء»، فالربح يظهر أعلى من الحقيقي. أضف التكلفة في صفحة المنتج أو بالاستيراد.</p><?php endif; ?>
+  <p class="hint">رسوم التوصيل لا تدخل في الربح لأنها تُدفع لشركة التوصيل.</p>
+</div>
 <div class="card"><h2>المبيعات اليومية</h2>
   <?php if ($daily): ?><div class="chart"><?php foreach (array_slice($daily, -31) as $r): ?><div title="<?= e($r['d']) ?>: <?= money((int)$r['s'], 'YER') ?> (<?= (int)$r['n'] ?> طلب)"><i style="height:<?= max(1, round($r['s'] * 100 / $mx)) ?>%"></i><small><?= e(substr($r['d'], 8, 2)) ?>/<?= e(substr($r['d'], 5, 2)) ?></small></div><?php endforeach; ?></div>
   <?php else: ?><div class="empty">لا توجد مبيعات في هذه الفترة.</div><?php endif; ?>
@@ -30,9 +42,13 @@
     <div class="card"><h2>حسب المنطقة</h2><table><tbody>
       <?php foreach ($byZone as $b): ?><tr><td><?= e($b['zone_name']) ?></td><td><?= (int)$b['n'] ?> طلب</td><td class="n"><?= money((int)$b['s'], 'YER') ?></td></tr><?php endforeach; ?>
       <?php if (!$byZone): ?><tr><td class="empty">—</td></tr><?php endif; ?></tbody></table></div>
-    <div class="card"><h2>استخدام الكوبونات</h2><table><tbody>
-      <?php foreach ($coupons as $b): ?><tr><td class="num"><?= e($b['coupon_code']) ?></td><td><?= (int)$b['n'] ?> مرة</td><td class="n">خصم <?= money((int)$b['d'], 'YER') ?></td></tr><?php endforeach; ?>
-      <?php if (!$coupons): ?><tr><td class="empty">—</td></tr><?php endif; ?></tbody></table></div>
+    <div class="card"><h2>الكوبونات والمؤثرون</h2><table><thead><tr><th>الكود</th><th>الطلبات</th><th>الخصم</th><th class="n">عمولة المؤثر</th></tr></thead><tbody>
+      <?php foreach ($coupons as $b): ?><tr><td><b class="num"><?= e($b['coupon_code']) ?></b><?php if ($b['influencer']): ?><div class="hint"><?= e($b['influencer']) ?></div><?php endif; ?></td><td><?= (int)$b['n'] ?></td><td><?= money((int)$b['d'], 'YER') ?></td><td class="n"><?= $b['commission'] ? '<b>' . money(intdiv((int)$b['net'] * (int)$b['commission'], 100), 'YER') . '</b><div class="hint">' . (int)$b['commission'] . '% من ' . money((int)$b['net'], 'YER') . '</div>' : '—' ?></td></tr><?php endforeach; ?>
+      <?php if (!$coupons): ?><tr><td colspan="4" class="empty">—</td></tr><?php endif; ?></tbody></table></div>
+    <div class="card"><h2>المتجر الإلكتروني ونقطة البيع</h2><table><tbody>
+      <?php foreach ($bySource as $b): ?><tr><td><?= $b['source'] === 'pos' ? 'نقطة البيع (المحل)' : 'المتجر الإلكتروني' ?></td><td><?= (int)$b['n'] ?> طلب</td><td class="n"><?= money((int)$b['s'], 'YER') ?></td></tr><?php endforeach; ?>
+      <?php foreach ($byBranch as $b): ?><tr><td>فرع: <?= e($b['name']) ?></td><td><?= (int)$b['n'] ?> طلب</td><td class="n"><?= money((int)$b['s'], 'YER') ?></td></tr><?php endforeach; ?>
+      <?php if (!$bySource): ?><tr><td class="empty">—</td></tr><?php endif; ?></tbody></table></div>
   </div>
 </div>
 <?php require __DIR__ . '/_bot.php'; ?>

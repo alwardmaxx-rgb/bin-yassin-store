@@ -1,7 +1,12 @@
 <?php
 /** إنشاء الجداول تلقائياً عند أول تشغيل (يعمل مع SQLite و MySQL) */
+const SCHEMA_VERSION = '3';
+
 function ensure_schema(): void
 {
+    try {
+        if (val("SELECT v FROM settings WHERE k = 'schema_v'") === SCHEMA_VERSION) return;
+    } catch (Throwable $e) { /* أول تشغيل */ }
     $pk  = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
     $str = 'VARCHAR(190)';
@@ -31,16 +36,55 @@ function ensure_schema(): void
         "pages (id $pk, slug $str NOT NULL UNIQUE, title $str NOT NULL, body TEXT, sort INT DEFAULT 0, active INT DEFAULT 1, updated_at VARCHAR(19))",
         "order_log (id $pk, order_id INT NOT NULL, status VARCHAR(20), note TEXT, admin_id INT NULL, created_at VARCHAR(19))",
     ];
+    $tables = array_merge($tables, [
+        "messages (id $pk, phone VARCHAR(30), body TEXT, kind VARCHAR(20), status VARCHAR(20), response TEXT, created_at VARCHAR(19))",
+        "points_log (id $pk, customer_id INT NOT NULL, order_id INT NULL, points INT NOT NULL, note $str, created_at VARCHAR(19))",
+        "abandoned (id $pk, session_key VARCHAR(64) NOT NULL UNIQUE, customer_id INT NULL, name $str, phone VARCHAR(30), cart TEXT, total INT DEFAULT 0,
+            created_at VARCHAR(19), updated_at VARCHAR(19), reminded_at VARCHAR(19) NULL, recovered_order_id INT NULL)",
+        "stock_alerts (id $pk, product_id INT NOT NULL, phone VARCHAR(30) NOT NULL, created_at VARCHAR(19), notified_at VARCHAR(19) NULL)",
+        "reviews (id $pk, product_id INT NOT NULL, order_id INT NULL, customer_id INT NULL, name $str, rating INT NOT NULL, body TEXT, photo $str NULL,
+            approved INT DEFAULT 0, created_at VARCHAR(19))",
+        "branches (id $pk, name $str NOT NULL, address TEXT, phone VARCHAR(30), pickup INT DEFAULT 1, active INT DEFAULT 1, sort INT DEFAULT 0)",
+        "expenses (id $pk, title $str NOT NULL, amount INT NOT NULL, category VARCHAR(60), spent_on VARCHAR(10), note TEXT, admin_id INT NULL, created_at VARCHAR(19))",
+    ]);
     foreach ($tables as $t) {
         db()->exec("CREATE TABLE IF NOT EXISTS $t$eng");
+    }
+
+    // ترقية تلقائية للنسخ المثبتة سابقاً
+    $cols = [
+        'products'    => ['sku' => 'VARCHAR(64) NULL', 'barcode' => 'VARCHAR(64) NULL', 'cost' => 'INT DEFAULT 0'],
+        'admins'      => ['role' => "VARCHAR(20) DEFAULT 'admin'", 'phone' => 'VARCHAR(30) NULL', 'active' => 'INT DEFAULT 1'],
+        'orders'      => ['courier_id' => 'INT NULL', 'collected' => 'INT NULL', 'collected_at' => 'VARCHAR(19) NULL', 'settled' => 'INT DEFAULT 0',
+                          'settled_at' => 'VARCHAR(19) NULL', 'branch_id' => 'INT NULL', 'source' => "VARCHAR(10) DEFAULT 'web'",
+                          'delivery_type' => "VARCHAR(10) DEFAULT 'delivery'", 'points_used' => 'INT DEFAULT 0', 'points_discount' => 'INT DEFAULT 0',
+                          'points_earned' => 'INT DEFAULT 0', 'phone_verified' => 'INT DEFAULT 0', 'session_key' => 'VARCHAR(64) NULL'],
+        'order_items' => ['cost' => 'INT DEFAULT 0'],
+        'coupons'     => ['influencer' => 'VARCHAR(120) NULL', 'commission' => 'INT DEFAULT 0'],
+        'customers'   => ['points' => 'INT DEFAULT 0'],
+    ];
+    foreach ($cols as $t => $defs) {
+        $have = table_columns($t);
+        foreach ($defs as $c => $def) {
+            if (!in_array($c, $have, true)) db()->exec("ALTER TABLE $t ADD COLUMN $c $def");
+        }
     }
     if (!is_mysql()) {
         $idx = [
             'products(category_id)', 'product_images(product_id)', 'product_options(product_id)',
             'product_option_values(option_id)', 'orders(status)', 'orders(created_at)', 'order_items(order_id)', 'orders(customer_id)',
+            'products(sku)', 'products(barcode)', 'orders(courier_id)', 'reviews(product_id)', 'stock_alerts(product_id)',
         ];
         foreach ($idx as $i => $def) {
             db()->exec("CREATE INDEX IF NOT EXISTS ix_$i ON $def");
         }
     }
+    q('DELETE FROM settings WHERE k = ?', ['schema_v']);
+    q('INSERT INTO settings (k, v) VALUES (?, ?)', ['schema_v', SCHEMA_VERSION]);
+}
+
+function table_columns(string $t): array
+{
+    if (is_mysql()) return array_column(rows("SHOW COLUMNS FROM $t"), 'Field');
+    return array_column(rows("PRAGMA table_info($t)"), 'name');
 }

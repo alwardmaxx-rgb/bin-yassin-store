@@ -37,6 +37,8 @@ function product_seo(array $p): array
         ],
     ];
     if ($imgs) $ld['image'] = $imgs;
+    $rt = product_rating((int)$p['id']);
+    if ($rt['count']) $ld['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => (string)$rt['avg'], 'reviewCount' => (string)$rt['count']];
     if (on_sale($p) && !empty($p['sale_ends'])) $ld['offers']['priceValidUntil'] = substr($p['sale_ends'], 0, 10);
     return ['meta_desc' => $md, 'og_image' => $imgs[0] ?? null, 'jsonld' => $ld];
 }

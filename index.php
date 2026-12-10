@@ -55,6 +55,9 @@ switch ($page) {
             'cat'     => $p['category_id'] ? row('SELECT * FROM categories WHERE id = ?', [$p['category_id']]) : null,
             'related' => array_values(array_filter(list_products(['category' => $p['category_id']], 5), fn($r) => $r['id'] != $p['id'])),
             'avail'   => available_qty($p, []),
+            'reviews' => rows('SELECT * FROM reviews WHERE product_id = ? AND approved = 1 ORDER BY id DESC LIMIT 20', [$p['id']]),
+            'rating'  => product_rating((int)$p['id']),
+            'track'   => ['view_item', ['id' => (int)$p['id'], 'name' => $p['name'], 'value' => effective_price($p)]],
         ] + product_seo($p));
         break;
 
@@ -95,11 +98,13 @@ switch ($page) {
     case 'checkout':
         $c = customer();
         $zoneId = int_in('zone_id', (int)($c['zone_id'] ?? 0));
-        $s = cart_summary($zoneId ?: null);
+        $pickup = input('delivery_type') === 'pickup';
+        $branchId = $pickup ? int_in('branch_id') : 0;
+        $s = cart_summary($pickup ? null : ($zoneId ?: null), input('use_points') === '1');
         if (!$s['lines']) { flash('سلتك فارغة.', 'warn'); redirect(url('cart')); }
         $errors = [];
         $old = ['name' => $c['name'] ?? '', 'phone' => $c['phone'] ?? '', 'address' => $c['address'] ?? '', 'notes' => '', 'payment' => 'cod', 'zone_id' => $zoneId];
-        $methods = array_filter(PAYMENT_METHODS, fn($k) => setting('pay_' . $k, '1') === '1', ARRAY_FILTER_USE_KEY);
+        $methods = array_filter(PAYMENT_METHODS, fn($k) => $k !== 'cash' && setting('pay_' . $k, '1') === '1', ARRAY_FILTER_USE_KEY);
         if (is_post()) {
             csrf_check();
             $old = array_merge($old, [
@@ -109,28 +114,46 @@ switch ($page) {
             ]);
             if (mb_strlen($old['name']) < 2) $errors[] = 'اكتب الاسم.';
             if (!valid_phone($old['phone'])) $errors[] = 'رقم الجوال غير صحيح.';
-            if (!$s['zone']) $errors[] = 'اختر منطقة التوصيل.';
-            if (mb_strlen($old['address']) < 5) $errors[] = 'اكتب العنوان بالتفصيل.';
+            $branch = $pickup ? row('SELECT * FROM branches WHERE id = ? AND active = 1 AND pickup = 1', [$branchId]) : null;
+            if ($pickup && !$branch) $errors[] = 'اختر الفرع الذي ستستلم منه.';
+            if (!$pickup && !$s['zone']) $errors[] = 'اختر منطقة التوصيل.';
+            if (!$pickup && mb_strlen($old['address']) < 5) $errors[] = 'اكتب العنوان بالتفصيل.';
             if (!isset($methods[$old['payment']])) $errors[] = 'اختر طريقة الدفع.';
+            $verified = 0;
+            if (!$errors && otp_required()) {
+                if (($_SESSION['otp_ok'] ?? '') !== $old['phone']) {
+                    $code = (string)input('otp_code');
+                    if ($code === '') $errors[] = 'اضغط «أرسل رمز التحقق» وأدخل الرمز الذي وصلك على جوالك.';
+                    else { [$okk, $er] = otp_verify($old['phone'], $code); if (!$okk) $errors[] = $er; }
+                }
+                if (!$errors) $verified = 1;
+            }
             $receipt = null;
             if (!$errors && $old['payment'] === 'transfer') {
                 $receipt = upload_image($_FILES['receipt'] ?? [], 'receipts');
                 if (!$receipt) $errors[] = 'ارفع صورة إيصال التحويل (JPG أو PNG، حتى 6 ميجابايت).';
             }
             if (!$errors) {
-                [$oid, $err] = place_order($old + ['customer_id' => $c['id'] ?? null, 'receipt' => $receipt], $s);
+                if ($pickup) { $s['zone'] = ['id' => null, 'name' => 'استلام من الفرع: ' . $branch['name']]; $old['address'] = $old['address'] ?: ('استلام من ' . $branch['name']); }
+                [$oid, $err] = place_order($old + ['customer_id' => $c['id'] ?? null, 'receipt' => $receipt, 'phone_verified' => $verified, 'session_key' => session_key(),
+                    'delivery_type' => $pickup ? 'pickup' : 'delivery', 'branch_id' => $branch['id'] ?? null], $s);
                 if ($err) $errors[] = $err;
                 else {
                     cart_clear();
                     $_SESSION['my_orders'][] = $oid;
                     notify_new_order($oid);
+                    order_status_notify($oid, 'new');
+                    mark_recovered($oid);
+                    unset($_SESSION['otp_ok']);
                     if ($c && (!$c['address'] || !$c['zone_id'])) update('customers', ['address' => $old['address'], 'zone_id' => $s['zone']['id']], (int)$c['id']);
                     $o = row('SELECT number FROM orders WHERE id = ?', [$oid]);
                     redirect(url('order', ['n' => $o['number'], 'new' => 1]));
                 }
             }
         }
-        render('checkout', ['title' => 'إتمام الطلب', 's' => $s, 'zones' => zones(), 'old' => $old, 'errors' => $errors, 'methods' => $methods]);
+        render('checkout', ['title' => 'إتمام الطلب', 's' => $s, 'zones' => zones(), 'old' => $old + ['delivery_type' => $pickup ? 'pickup' : 'delivery', 'branch_id' => $branchId, 'use_points' => input('use_points') === '1'], 'errors' => $errors, 'methods' => $methods,
+            'branches' => rows('SELECT * FROM branches WHERE active = 1 AND pickup = 1 ORDER BY sort, name'),
+            'track' => ['begin_checkout', ['value' => $s['subtotal'] - $s['discount'], 'items' => count($s['lines'])]]]);
         break;
 
     /* ---------- عرض الطلب ---------- */
@@ -141,8 +164,10 @@ switch ($page) {
         if (!$allowed) { flash('أدخل رقم الطلب ورقم الجوال لعرض الطلب.', 'warn'); redirect(url('track')); }
         render('order', [
             'title' => 'الطلب ' . $o['number'], 'o' => $o, 'new' => input('new') === '1',
+            'track' => input('new') === '1' ? ['purchase', ['id' => $o['number'], 'value' => (int)$o['total']]] : null,
             'items' => rows('SELECT * FROM order_items WHERE order_id = ?', [$o['id']]),
             'log'   => rows('SELECT * FROM order_log WHERE order_id = ? ORDER BY id', [$o['id']]),
+            'reviewed' => array_map('intval', array_column(rows('SELECT product_id FROM reviews WHERE order_id = ?', [$o['id']]), 'product_id')),
         ]);
         break;
 
@@ -223,8 +248,52 @@ switch ($page) {
             redirect(url('account'));
         }
         render('account', ['title' => 'حسابي', 'c' => $c, 'zones' => zones(),
-            'orders' => rows('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC', [$c['id']])]);
+            'orders' => rows('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC', [$c['id']]),
+            'plog' => rows('SELECT * FROM points_log WHERE customer_id = ? ORDER BY id DESC LIMIT 15', [$c['id']])]);
         break;
+
+    case 'capture':
+        if (is_post()) { csrf_check(); capture_cart((string)input('name'), normalize_phone((string)input('phone'))); }
+        http_response_code(204);
+        exit;
+
+    case 'notify_me':
+        if (is_post()) {
+            csrf_check();
+            $pid = int_in('product_id');
+            $ph = normalize_phone((string)input('phone'));
+            if (!valid_phone($ph) || !row('SELECT id FROM products WHERE id = ?', [$pid])) flash('اكتب رقم جوال صحيح.', 'err');
+            else {
+                if (!row('SELECT id FROM stock_alerts WHERE product_id = ? AND phone = ? AND notified_at IS NULL', [$pid, $ph])) insert('stock_alerts', ['product_id' => $pid, 'phone' => $ph, 'created_at' => now()]);
+                flash('تمام! سنرسل لك رسالة فور توفر المنتج.');
+            }
+            redirect(url('product', ['id' => $pid]));
+        }
+        redirect(url());
+
+    case 'review':
+        if (!is_post()) redirect(url());
+        csrf_check();
+        $o = row('SELECT * FROM orders WHERE number = ?', [(string)input('n')]);
+        $cu = customer();
+        $okOwn = $o && (in_array((int)$o['id'], $_SESSION['my_orders'] ?? [], true) || ($cu && (int)$o['customer_id'] === (int)$cu['id']));
+        $pid = int_in('product_id');
+        if (!$okOwn || $o['status'] !== 'delivered' || !row('SELECT id FROM order_items WHERE order_id = ? AND product_id = ?', [$o['id'], $pid])) { flash('لا يمكن تقييم هذا المنتج.', 'err'); redirect(url('track')); }
+        if (row('SELECT id FROM reviews WHERE order_id = ? AND product_id = ?', [$o['id'], $pid])) { flash('قيّمت هذا المنتج مسبقاً، شكراً لك.', 'warn'); redirect(url('order', ['n' => $o['number']])); }
+        $rating = max(1, min(5, int_in('rating', 5)));
+        $photo = upload_image($_FILES['photo'] ?? [], 'reviews', 5);
+        insert('reviews', ['product_id' => $pid, 'order_id' => $o['id'], 'customer_id' => $o['customer_id'], 'name' => mb_substr($o['name'], 0, 60),
+            'rating' => $rating, 'body' => mb_substr((string)input('body'), 0, 1000), 'photo' => $photo, 'approved' => setting('reviews_auto', '0') === '1' ? 1 : 0, 'created_at' => now()]);
+        flash('شكراً لتقييمك! سيظهر بعد مراجعته.');
+        redirect(url('order', ['n' => $o['number']]));
+
+    case 'otp':
+        header('Content-Type: application/json; charset=utf-8');
+        if (!is_post()) { echo '{}'; exit; }
+        csrf_check();
+        [$okk, $er] = otp_send(normalize_phone((string)input('phone')));
+        echo json_encode(['ok' => $okk, 'msg' => $okk ? 'أرسلنا رمزاً من 4 أرقام إلى جوالك.' : $er], JSON_UNESCAPED_UNICODE);
+        exit;
 
     case 'page':
         $pgx = row('SELECT * FROM pages WHERE slug = ? AND active = 1', [(string)input('s')]);

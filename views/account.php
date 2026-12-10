@@ -11,6 +11,10 @@
       <?php else: ?><div class="empty"><b>لا توجد طلبات بعد</b><a class="btn btn-o" style="margin-top:10px" href="<?= url('shop') ?>">ابدأ التسوق</a></div><?php endif; ?>
     </div>
     <aside class="panel">
+      <?php if (points_on()): ?>
+      <div class="points-card"><span>رصيد نقاطك</span><b><?= (int)$c['points'] ?> نقطة</b><small>تساوي <?= money((int)$c['points'] * point_value()) ?>، وتستخدمها عند الطلب. تكسب <?= (int)setting('points_per_1000', '10') ?> نقاط عن كل 1,000 ر.ي بعد تسليم الطلب.</small></div>
+      <?php if ($plog): ?><details style="margin-bottom:14px"><summary style="cursor:pointer;font-weight:700">سجل النقاط</summary><table class="t"><?php foreach ($plog as $pl): ?><tr><td><?= e($pl['note']) ?></td><td class="num" style="color:<?= $pl['points'] > 0 ? 'var(--ok)' : 'var(--err)' ?>"><?= $pl['points'] > 0 ? '+' : '' ?><?= (int)$pl['points'] ?></td></tr><?php endforeach; ?></table></details><?php endif; ?>
+      <?php endif; ?>
       <h2>بياناتي</h2>
       <form method="post"><?= csrf_field() ?>
         <div class="field"><label for="name">الاسم</label><input id="name" type="text" name="name" value="<?= e($c['name']) ?>"></div>

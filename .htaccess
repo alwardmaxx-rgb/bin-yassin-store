@@ -16,3 +16,15 @@ DirectoryIndex index.php
   ExpiresByType application/javascript "access plus 7 days"
   ExpiresByType font/ttf "access plus 1 year"
 </IfModule>
+
+AddType application/manifest+json .webmanifest
+<Files "sw.js">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache"
+  </IfModule>
+</Files>
+<FilesMatch "^(cron|api)\.php$">
+  <IfModule mod_headers.c>
+    Header set X-Robots-Tag "noindex"
+  </IfModule>
+</FilesMatch>

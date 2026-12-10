@@ -20,7 +20,7 @@ $m = fn($v) => money((int)$v, 'YER');
       <div class="g2">
         <div><label>الاسم</label><?= e($o['name']) ?><?= $cust ? ' <span class="pill">عميل مسجل</span>' : '' ?></div>
         <div><label>الجوال</label><span class="num"><?= e($o['phone']) ?></span></div>
-        <div><label>المنطقة</label><?= e($o['zone_name']) ?></div>
+        <div><label><?= $o['delivery_type'] === 'pickup' ? 'الاستلام' : 'المنطقة' ?></label><?= $o['delivery_type'] === 'pickup' ? 'من الفرع: ' . e($branch['name'] ?? '—') : e($o['zone_name']) ?><?= $o['source'] === 'pos' ? ' <span class="pill">نقطة البيع</span>' : '' ?></div>
         <div><label>العنوان</label><?= e($o['address']) ?></div>
       </div>
       <?php if ($o['notes']): ?><div style="margin-top:10px"><label>ملاحظات العميل</label><?= nl2br(e($o['notes'])) ?></div><?php endif; ?>
@@ -34,6 +34,11 @@ $m = fn($v) => money((int)$v, 'YER');
       <h2>تحديث الطلب</h2>
       <div class="f"><label for="status">حالة الطلب</label><select id="status" name="status" <?= $o['status'] === 'cancelled' ? 'disabled' : '' ?>><?php foreach (ORDER_STATUSES as $k => $l): ?><option value="<?= $k ?>" <?= $o['status'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select><div class="hint">عند الإلغاء تُرجع الكميات إلى المخزون تلقائياً.</div></div>
       <div class="f"><label for="ps">حالة الدفع</label><select id="ps" name="payment_status"><?php foreach (PAYMENT_STATUSES as $k => $l): ?><option value="<?= $k ?>" <?= $o['payment_status'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select><div class="hint">طريقة الدفع: <?= e(PAYMENT_METHODS[$o['payment']] ?? '') ?></div></div>
+      <?php if ($o['source'] !== 'pos' && $o['delivery_type'] !== 'pickup'): ?>
+      <div class="f"><label for="courier">المندوب</label><select id="courier" name="courier_id"><option value="">— بدون —</option><?php foreach ($couriers as $cr): ?><option value="<?= (int)$cr['id'] ?>" <?= (int)$o['courier_id'] === (int)$cr['id'] ? 'selected' : '' ?>><?= e($cr['name']) ?></option><?php endforeach; ?></select>
+        <div class="hint"><?= $couriers ? 'تعيين المندوب ينقل الطلب إلى «مع المندوب».' : 'أضف المناديب من «الموظفون والصلاحيات» بدور «مندوب توصيل».' ?></div></div>
+      <?php endif; ?>
+      <?php if ($o['collected'] !== null): ?><div class="hint" style="margin-bottom:10px">المبلغ المحصّل: <b><?= money((int)$o['collected'], 'YER') ?></b> <?= (int)$o['settled'] ? '(تمت التسوية)' : '(لم تتم التسوية)' ?></div><?php endif; ?>
       <div class="f"><label for="note">ملاحظة داخلية (اختياري)</label><textarea id="note" name="note" style="min-height:70px"></textarea></div>
       <button class="btn btn-o" style="width:100%">حفظ</button>
     </form>

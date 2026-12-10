@@ -59,6 +59,29 @@ function cart_count(): int
     return array_sum(array_column(cart_raw(), 'qty'));
 }
 
+/** بناء أسطر طلب من قائمة [pid, vals[], qty] (لنقطة البيع). يرجع [lines, error] */
+function build_lines(array $items): array
+{
+    $lines = [];
+    foreach ($items as $it) {
+        $p = row('SELECT * FROM products WHERE id = ?', [(int)($it['pid'] ?? 0)]);
+        $qty = (int)($it['qty'] ?? 0);
+        if (!$p || $qty < 1) return [[], 'منتج غير صحيح في القائمة.'];
+        $vals = [];
+        foreach ((array)($it['vals'] ?? []) as $vid) {
+            $v = row('SELECT v.*, o.name AS opt_name FROM product_option_values v JOIN product_options o ON o.id = v.option_id WHERE v.id = ? AND o.product_id = ?', [(int)$vid, $p['id']]);
+            if (!$v) return [[], 'خيار غير صحيح للمنتج «' . $p['name'] . '».'];
+            $vals[] = $v;
+        }
+        if (count($vals) !== (int)val('SELECT COUNT(*) FROM product_options WHERE product_id = ?', [$p['id']])) return [[], 'اختر خيارات «' . $p['name'] . '».'];
+        $unit = effective_price($p) + array_sum(array_map(fn($v) => (int)$v['price_diff'], $vals));
+        $lines[] = ['key' => cart_key((int)$p['id'], array_map(fn($v) => (int)$v['id'], $vals)), 'product' => $p, 'values' => $vals,
+            'options' => implode('، ', array_map(fn($v) => $v['opt_name'] . ': ' . $v['value'], $vals)), 'unit' => $unit, 'qty' => $qty,
+            'avail' => available_qty($p, $vals), 'total' => $unit * $qty, 'image' => null];
+    }
+    return [$lines, $lines ? null : 'القائمة فارغة.'];
+}
+
 /** أسطر السلة مع الأسعار المحسوبة من قاعدة البيانات (لا نثق بأي سعر من المتصفح) */
 function cart_lines(): array
 {
@@ -113,7 +136,7 @@ function coupon_check(string $code, int $subtotal): array
 }
 
 /** ملخص السلة الكامل */
-function cart_summary(?int $zoneId = null): array
+function cart_summary(?int $zoneId = null, bool $usePoints = false): array
 {
     $lines = cart_lines();
     $subtotal = array_sum(array_column($lines, 'total'));
@@ -125,14 +148,21 @@ function cart_summary(?int $zoneId = null): array
     $fee = $zone ? (int)$zone['fee'] : 0;
     $freeOver = (int)setting('free_shipping_over', '0');
     if ($zone && $freeOver > 0 && $subtotal - $discount >= $freeOver) $fee = 0;
+    $net = max(0, $subtotal - $discount);
+    $pAvail = redeemable_points(customer(), $net);
+    $pUsed = $usePoints ? $pAvail : 0;
+    $pDisc = min($net, $pUsed * point_value());
     return [
+        'points_avail' => $pAvail,
+        'points_used'  => $pUsed,
+        'points_discount' => $pDisc,
         'lines'    => $lines,
         'subtotal' => $subtotal,
         'coupon'   => $coupon,
         'discount' => $discount,
         'zone'     => $zone,
         'fee'      => $fee,
-        'total'    => max(0, $subtotal - $discount) + $fee,
+        'total'    => max(0, $subtotal - $discount - $pDisc) + $fee,
         'free_over' => $freeOver,
     ];
 }

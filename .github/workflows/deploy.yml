@@ -42,5 +42,6 @@ jobs:
             README.md
             config.local.php
             data/*.sqlite*
+            data/backups/**
             uploads/products/*/**
             uploads/receipts/*/**

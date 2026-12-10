@@ -43,17 +43,38 @@
   const tot = $('#totals');
   if (tot) {
     const zs = $('#zone_id');
+    const up = $('#usePoints');
+    const pickupOn = () => $('input[name=delivery_type]:checked')?.value === 'pickup';
     const upd = () => {
       const o = zs.selectedOptions[0];
       const net = +tot.dataset.net, free = +tot.dataset.free, cur = tot.dataset.cur, rate = +tot.dataset.rate;
-      if (!o || !o.value) { $('#feeVal').textContent = 'اختر المنطقة'; $('#zoneName').textContent = ''; $('#totalVal').textContent = fmt(net, cur, rate); return; }
+      const pts = up && up.checked ? Math.min(net, +up.dataset.disc) : 0;
+      if (pickupOn()) { $('#zoneName').textContent = '(استلام من الفرع)'; $('#feeVal').textContent = 'مجاني'; $('#totalVal').textContent = fmt(net - pts, cur, rate); return; }
+      if (!o || !o.value) { $('#feeVal').textContent = 'اختر المنطقة'; $('#zoneName').textContent = ''; $('#totalVal').textContent = fmt(net - pts, cur, rate); return; }
       let fee = +o.dataset.fee;
       if (free > 0 && net >= free) fee = 0;
       $('#zoneName').textContent = '(' + o.dataset.name + ')';
       $('#feeVal').textContent = fee ? fmt(fee, cur, rate) : 'مجاني';
-      $('#totalVal').textContent = fmt(net + fee, cur, rate);
+      $('#totalVal').textContent = fmt(net - pts + fee, cur, rate);
     };
     zs.addEventListener('change', upd);
+    if (up) up.addEventListener('change', upd);
+    $$('input[name=delivery_type]').forEach(r => r.addEventListener('change', () => {
+      const p = pickupOn();
+      ['#branchBox'].forEach(s => { const el = $(s); if (el) el.hidden = !p; });
+      $('#zoneBox').hidden = p; zs.required = !p; $('#address').required = !p;
+      upd();
+    }));
+    if ($('input[name=delivery_type]:checked')) { zs.required = !pickupOn(); }
+    upd();
+    // حفظ السلة لتذكير العميل إن لم يكمل الطلب
+    const ph = $('#phone');
+    const cap = () => {
+      if (!/^\+?\d{7,15}$/.test(ph.value.replace(/[^\d+]/g, ''))) return;
+      const body = new URLSearchParams({ name: $('#name').value, phone: ph.value, _csrf: $('#checkout input[name=_csrf]').value });
+      fetch(tot.closest('form').dataset.capture, { method: 'POST', body, credentials: 'same-origin', keepalive: true }).catch(() => {});
+    };
+    ph.addEventListener('change', cap);
     const box = $('#transferBox'), rc = $('#receipt');
     const pay = () => {
       const on = $('input[name=payment]:checked')?.value === 'transfer';
@@ -70,3 +91,40 @@
     });
   }
 })();
+
+// رمز التحقق في صفحة الطلب
+(() => {
+  const box = document.getElementById('otpBox');
+  if (!box) return;
+  const btn = document.getElementById('otpSend'), msg = document.getElementById('otpMsg');
+  btn.addEventListener('click', async () => {
+    const phone = document.getElementById('phone').value.trim();
+    if (!phone) { msg.textContent = 'اكتب رقم الجوال أولاً.'; return; }
+    btn.disabled = true;
+    try {
+      const body = new URLSearchParams({ phone, _csrf: document.querySelector('#checkout input[name=_csrf]').value });
+      const r = await fetch(box.dataset.url, { method: 'POST', body, credentials: 'same-origin' });
+      const d = await r.json();
+      msg.textContent = d.msg;
+      if (d.ok) { document.getElementById('otp_code').focus(); let s = 60; const t = setInterval(() => { btn.textContent = 'إعادة الإرسال بعد ' + s--; if (s < 0) { clearInterval(t); btn.textContent = 'أعد إرسال الرمز'; btn.disabled = false; } }, 1000); }
+      else btn.disabled = false;
+    } catch (e) { msg.textContent = 'تعذر الإرسال، حاول مرة أخرى.'; btn.disabled = false; }
+  });
+})();
+
+// قياس الإعلانات (Google Analytics و Meta Pixel إن كانا مفعّلين)
+(() => {
+  const fb = { view_item: 'ViewContent', add_to_cart: 'AddToCart', begin_checkout: 'InitiateCheckout', purchase: 'Purchase' };
+  const track = (ev, p = {}) => {
+    try { if (window.gtag) gtag('event', ev, { currency: 'YER', value: p.value || 0, transaction_id: p.id, items: p.name ? [{ item_id: String(p.id), item_name: p.name }] : undefined }); } catch (e) {}
+    try { if (window.fbq && fb[ev]) fbq('track', fb[ev], { currency: 'YER', value: p.value || 0, content_ids: p.id ? [String(p.id)] : undefined }); } catch (e) {}
+  };
+  if (window.BY_TRACK) track(window.BY_TRACK[0], window.BY_TRACK[1] || {});
+  const f = document.getElementById('addForm');
+  if (f) f.addEventListener('submit', () => track('add_to_cart', (window.BY_TRACK || [])[1] || {}));
+})();
+
+// تطبيق على الجوال (PWA)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker && navigator.serviceWorker.register((document.querySelector('link[rel=manifest]')?.getAttribute('href') || '/manifest.webmanifest').replace('manifest.webmanifest', 'sw.js')).catch(() => {}));
+}

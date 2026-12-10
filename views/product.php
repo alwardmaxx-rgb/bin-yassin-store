@@ -11,6 +11,7 @@
     <div>
       <?php if ((int)$p['is_bundle']): ?><span class="pill">باقة</span><?php endif; ?>
       <h1><?= e($p['name']) ?></h1>
+      <?php if ($rating['count']): ?><a href="#reviews" class="rating-line"><?= stars($rating['avg']) ?> <b><?= e($rating['avg']) ?></b> <span>(<?= (int)$rating['count'] ?> تقييم)</span></a><?php endif; ?>
       <div class="price" data-base="<?= $base ?>" data-cur="<?= currency() ?>" data-rate="<?= sar_rate() ?>">
         <b id="price"><?= money($base) ?></b>
         <?php if ($sale): ?><s><?= money((int)$p['price']) ?></s><span class="off">وفّر <?= discount_pct($p) ?>%</span><?php endif; ?>
@@ -41,11 +42,24 @@
         </div>
       </form>
       <?php endif; ?>
+      <?php if ($avail < 1): ?>
+      <form method="post" action="<?= url('notify_me') ?>" class="notify-me"><?= csrf_field() ?><input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
+        <b>أعلمني عند التوفر</b><div class="hint" style="margin:2px 0 8px">اكتب رقمك ونرسل لك رسالة فور رجوع المنتج.</div>
+        <div style="display:flex;gap:8px"><input type="tel" name="phone" class="ltr" style="text-align:right" placeholder="7XXXXXXXX" required value="<?= e(customer()['phone'] ?? '') ?>"><button class="btn btn-o">أعلمني</button></div>
+      </form>
+      <?php endif; ?>
       <a class="btn btn-wa btn-block" target="_blank" rel="noopener" href="<?= e(wa_link('السلام عليكم، أبغى أطلب: ' . $p['name'])) ?>">اطلب مباشرة عبر الواتساب</a>
       <div class="trust"><div>🚚 توصيل لكل المحافظات</div><div>💵 الدفع عند الاستلام</div><div>↺ استبدال خلال 7 أيام</div></div>
       <?php if (trim((string)$p['description']) !== ''): ?><h2 style="font-size:19px;margin:24px 0 6px">الوصف</h2><div class="desc"><?= e($p['description']) ?></div><?php endif; ?>
     </div>
   </div>
+  <?php if ($reviews): ?>
+  <section class="blk" id="reviews" style="padding-top:0"><div class="sh"><h2>آراء العملاء</h2></div>
+    <div class="reviews"><?php foreach ($reviews as $rv): ?>
+      <div class="review"><div class="rh"><b><?= e($rv['name']) ?></b><?= stars((float)$rv['rating']) ?></div><?php if ($rv['body'] !== ''): ?><p><?= e($rv['body']) ?></p><?php endif; ?>
+        <?php if ($rv['photo']): ?><img src="<?= e(upload_url($rv['photo'])) ?>" alt="صورة من العميل" loading="lazy"><?php endif; ?><div class="hint num"><?= e(substr($rv['created_at'], 0, 10)) ?></div></div>
+    <?php endforeach; ?></div></section>
+  <?php endif; ?>
   <?php if ($related): ?>
   <section class="blk" style="padding-top:0"><div class="sh"><h2>منتجات مشابهة</h2></div><div class="grid"><?php foreach (array_slice($related, 0, 4) as $p) require __DIR__ . '/_card.php'; ?></div></section>
   <?php endif; ?>

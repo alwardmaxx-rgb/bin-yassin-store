@@ -1,5 +1,6 @@
 <?php
 require dirname(__DIR__) . '/inc/bootstrap.php';
+require dirname(__DIR__) . '/inc/backup.php';
 header('X-Robots-Tag: noindex, nofollow');
 
 if (!val('SELECT COUNT(*) FROM admins')) redirect(base() . '/install.php');
@@ -19,11 +20,11 @@ if ($page === 'login') {
         csrf_check();
         if (too_many_attempts('admin', 5)) $err = 'محاولات كثيرة. حاول بعد 10 دقائق.';
         else {
-            $a = row('SELECT * FROM admins WHERE username = ?', [(string)input('username')]);
+            $a = row('SELECT * FROM admins WHERE username = ? AND COALESCE(active, 1) = 1', [(string)input('username')]);
             if ($a && password_verify((string)($_POST['password'] ?? ''), $a['password_hash'])) {
                 session_regenerate_id(true);
                 $_SESSION['admin_id'] = (int)$a['id'];
-                redirect(aurl());
+                redirect(aurl(home_page_for($a)));
             }
             note_attempt('admin');
             $err = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
@@ -41,6 +42,12 @@ if (!admin()) redirect(aurl('login'));
 if (is_post()) csrf_check();
 
 $A = admin();
+if (!can($page)) {
+    if ($page === 'dashboard') redirect(aurl(home_page_for($A)));
+    http_response_code(403);
+    flash('ليست لديك صلاحية لفتح هذه الصفحة.', 'err');
+    redirect(aurl(home_page_for($A)));
+}
 
 switch ($page) {
 
@@ -71,7 +78,7 @@ case 'dashboard':
 /* ================= المنتجات ================= */
 case 'products':
     $w = ['1=1']; $p = [];
-    if (($s = (string)input('q')) !== '') { $w[] = 'p.name LIKE ?'; $p[] = "%$s%"; }
+    if (($s = (string)input('q')) !== '') { $w[] = '(p.name LIKE ? OR p.sku = ? OR p.barcode = ?)'; array_push($p, "%$s%", $s, $s); }
     if ($c = int_in('c')) { $w[] = 'p.category_id = ?'; $p[] = $c; }
     if (input('f') === 'low') { $w[] = 'p.stock <= ?'; $p[] = (int)setting('low_stock', '5'); }
     if (input('f') === 'hidden') $w[] = 'p.active = 0';
@@ -99,6 +106,9 @@ case 'product':
             'sale_price'  => input('sale_price') === '' ? null : max(0, int_in('sale_price')),
             'sale_ends'   => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)input('sale_ends')) ? input('sale_ends') . ' 23:59:59' : null,
             'stock'       => max(0, int_in('stock')),
+            'sku'         => mb_substr((string)input('sku'), 0, 64) ?: null,
+            'barcode'     => mb_substr((string)input('barcode'), 0, 64) ?: null,
+            'cost'        => max(0, int_in('cost')),
             'is_bundle'   => input('is_bundle') ? 1 : 0,
             'featured'    => input('featured') ? 1 : 0,
             'active'      => input('active') ? 1 : 0,
@@ -106,6 +116,10 @@ case 'product':
         if (mb_strlen($d['name']) < 2) $errors[] = 'اكتب اسم المنتج.';
         if ($d['price'] < 1) $errors[] = 'اكتب سعر المنتج.';
         if ($d['sale_price'] !== null && $d['sale_price'] >= $d['price']) $errors[] = 'سعر العرض يجب أن يكون أقل من السعر الأصلي.';
+        foreach (['sku' => 'رمز المنتج', 'barcode' => 'الباركود'] as $k => $lbl) {
+            if ($d[$k] !== null && row("SELECT id FROM products WHERE $k = ? AND id <> ?", [$d[$k], $id])) $errors[] = "$lbl مستخدم لمنتج آخر.";
+        }
+        $wasStock = $p ? (int)$p['stock'] : 0;
         if (!$errors) {
             $pdo = db();
             $pdo->beginTransaction();
@@ -164,6 +178,7 @@ case 'product':
                 }
             }
             $pdo->commit();
+            if ($wasStock < 1 && $d['stock'] > 0) after_restock($id);
             flash('تم حفظ المنتج.');
             redirect(aurl('product', ['id' => $id]));
         }
@@ -200,11 +215,226 @@ case 'product_delete':
 case 'stock':
     if (is_post()) {
         foreach ((array)($_POST['stock'] ?? []) as $pid => $st) {
-            if ($st !== '') q('UPDATE products SET stock = ? WHERE id = ?', [max(0, (int)$st), (int)$pid]);
+            if ($st !== '') set_stock((int)$pid, (int)$st);
         }
         flash('تم تحديث المخزون.');
     }
     redirect($_SERVER['HTTP_REFERER'] ?? aurl('products'));
+
+/* ================= استيراد وتصدير المنتجات ================= */
+case 'export_products':
+    header('Content-Type: text/csv; charset=utf-8');
+    $tpl = input('template') === '1';
+    header('Content-Disposition: attachment; filename="' . ($tpl ? 'products-template' : 'products-' . date('Ymd')) . '.csv"');
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['رقم', 'الرمز', 'الباركود', 'الاسم', 'القسم', 'السعر', 'سعر العرض', 'التكلفة', 'المخزون', 'ظاهر']);
+    if ($tpl) {
+        fputcsv($out, ['', 'POT-24', '6281234567890', 'قدر جرانيت 24 سم', 'أدوات المطبخ', '12000', '', '8000', '20', '1']);
+    } else {
+        foreach (rows('SELECT p.*, c.name cat FROM products p LEFT JOIN categories c ON c.id = p.category_id ORDER BY p.id') as $r) {
+            fputcsv($out, [$r['id'], $r['sku'], $r['barcode'], $r['name'], $r['cat'], $r['price'], $r['sale_price'], $r['cost'], $r['stock'], $r['active']]);
+        }
+    }
+    exit;
+
+case 'import':
+    $result = null;
+    if (is_post()) {
+        $f = $_FILES['file'] ?? null;
+        if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 5 * 1024 * 1024) flash('اختر ملف CSV (حتى 5 ميجابايت).', 'err');
+        elseif (!preg_match('/\.(csv|txt)$/i', (string)$f['name'])) flash('احفظ ملف Excel بصيغة CSV UTF-8 ثم ارفعه.', 'err');
+        else {
+            $rowsIn = read_csv($f['tmp_name']);
+            if (!$rowsIn) flash('الملف فارغ أو أسماء الأعمدة غير معروفة.', 'err');
+            else {
+                $result = import_products($rowsIn, (bool)input('create'), input('mode') === 'stock');
+                flash("تم: تحديث {$result['updated']}، وإضافة {$result['created']}، وتخطي {$result['skipped']}.");
+            }
+        }
+    }
+    view('import', ['title' => 'استيراد وتصدير المنتجات', 'result' => $result]);
+    break;
+
+/* ================= نقطة البيع (كاشير) ================= */
+case 'pos':
+    view('pos', ['title' => 'نقطة البيع', 'branches' => rows('SELECT * FROM branches WHERE active = 1 ORDER BY sort, name')]);
+    break;
+
+case 'pos_search':
+    header('Content-Type: application/json; charset=utf-8');
+    $qs = trim((string)input('q'));
+    $exact = $qs !== '' ? find_product_by_code($qs) : null;
+    $list = $exact ? [$exact] : ($qs === '' ? rows('SELECT * FROM products WHERE active = 1 ORDER BY featured DESC, id DESC LIMIT 24')
+        : rows('SELECT * FROM products WHERE active = 1 AND name LIKE ? ORDER BY name LIMIT 24', ["%$qs%"]));
+    echo json_encode(['exact' => (bool)$exact, 'items' => array_map(fn($p) => [
+        'id' => (int)$p['id'], 'name' => $p['name'], 'sku' => $p['sku'], 'price' => effective_price($p), 'stock' => (int)$p['stock'],
+        'image' => upload_url(product_image((int)$p['id'])),
+        'options' => array_map(fn($o) => ['id' => (int)$o['id'], 'name' => $o['name'], 'values' => array_map(fn($v) => ['id' => (int)$v['id'], 'value' => $v['value'], 'diff' => (int)$v['price_diff'], 'stock' => $v['stock'] === null ? null : (int)$v['stock']], $o['values'])], product_options((int)$p['id'])),
+    ], $list)], JSON_UNESCAPED_UNICODE);
+    exit;
+
+case 'pos_checkout':
+    header('Content-Type: application/json; charset=utf-8');
+    if (!is_post()) { echo json_encode(['ok' => false]); exit; }
+    $in = json_decode((string)input('payload'), true) ?: [];
+    [$lines, $err] = build_lines((array)($in['items'] ?? []));
+    if ($err) { echo json_encode(['ok' => false, 'error' => $err], JSON_UNESCAPED_UNICODE); exit; }
+    $sub = array_sum(array_column($lines, 'total'));
+    $disc = min($sub, max(0, (int)($in['discount'] ?? 0)));
+    $pay = in_array($in['payment'] ?? '', ['cash', 'transfer'], true) ? $in['payment'] : 'cash';
+    $branch = (int)($in['branch_id'] ?? 0) ?: null;
+    $sumP = ['lines' => $lines, 'subtotal' => $sub, 'coupon' => null, 'discount' => $disc, 'zone' => null, 'fee' => 0, 'total' => $sub - $disc];
+    [$oid, $err] = place_order([
+        'name' => mb_substr(trim((string)($in['name'] ?? '')), 0, 120) ?: 'عميل المحل', 'phone' => normalize_phone((string)($in['phone'] ?? '')),
+        'address' => '', 'notes' => mb_substr((string)($in['notes'] ?? ''), 0, 300), 'payment' => $pay, 'customer_id' => null,
+        'status' => 'delivered', 'payment_status' => 'paid', 'source' => 'pos', 'branch_id' => $branch, 'delivery_type' => 'pickup',
+        'currency' => 'YER', 'collected' => $sub - $disc, 'settled' => 1, 'admin_id' => $A['id'], 'log_note' => 'بيع من نقطة البيع بواسطة ' . $A['name'],
+    ], $sumP);
+    if ($err) { echo json_encode(['ok' => false, 'error' => $err], JSON_UNESCAPED_UNICODE); exit; }
+    $o = row('SELECT number, total FROM orders WHERE id = ?', [$oid]);
+    echo json_encode(['ok' => true, 'id' => $oid, 'number' => $o['number'], 'total' => (int)$o['total'], 'invoice' => aurl('invoice', ['id' => $oid])], JSON_UNESCAPED_UNICODE);
+    exit;
+
+/* ================= المناديب ================= */
+case 'my_deliveries':
+    $me = (int)$A['id'];
+    $own = ($A['role'] ?? 'admin') === 'courier';
+    $w = $own ? 'courier_id = ?' : 'courier_id IS NOT NULL';
+    $pp = $own ? [$me] : [];
+    view('my_deliveries', ['title' => $own ? 'توصيلاتي' : 'كل التوصيلات',
+        'pending' => rows("SELECT o.*, a.name courier FROM orders o LEFT JOIN admins a ON a.id = o.courier_id WHERE $w AND status = 'shipping' ORDER BY o.id", $pp),
+        'done'    => rows("SELECT * FROM orders WHERE $w AND status = 'delivered' AND collected_at LIKE ? ORDER BY collected_at DESC", array_merge($pp, [date('Y-m-d') . '%'])),
+        'owed'    => (int)val("SELECT COALESCE(SUM(collected),0) FROM orders WHERE $w AND settled = 0 AND collected IS NOT NULL AND source = 'web'", $pp)]);
+    break;
+
+case 'deliver':
+    $o = row('SELECT * FROM orders WHERE id = ?', [int_in('id')]);
+    $own = ($A['role'] ?? 'admin') === 'courier';
+    if (!$o || ($own && (int)$o['courier_id'] !== (int)$A['id']) || $o['status'] !== 'shipping') { flash('الطلب غير متاح.', 'err'); redirect(aurl('my_deliveries')); }
+    if (is_post()) {
+        if (input('act') === 'failed') {
+            insert('order_log', ['order_id' => $o['id'], 'status' => 'shipping', 'note' => 'تعذر التسليم: ' . mb_substr((string)input('reason'), 0, 300), 'admin_id' => $A['id'], 'created_at' => now()]);
+            flash('تم تسجيل سبب تعذر التسليم.', 'warn');
+        } else {
+            $paid = $o['payment_status'] === 'paid';
+            $col = $paid ? 0 : max(0, int_in('collected'));
+            update('orders', ['status' => 'delivered', 'collected' => $col, 'collected_at' => now(), 'payment_status' => $paid || $col >= (int)$o['total'] ? 'paid' : $o['payment_status'], 'updated_at' => now()], (int)$o['id']);
+            insert('order_log', ['order_id' => $o['id'], 'status' => 'delivered', 'note' => 'سلّمه المندوب' . ($col ? ' وحصّل ' . money($col, 'YER') : ''), 'admin_id' => $A['id'], 'created_at' => now()]);
+            on_status_change((int)$o['id'], 'delivered');
+            flash('تم تسجيل التسليم.');
+        }
+    }
+    redirect(aurl('my_deliveries'));
+
+case 'couriers':
+    if (is_post() && ($cid = int_in('courier_id'))) {
+        $n = q("UPDATE orders SET settled = 1, settled_at = ? WHERE courier_id = ? AND settled = 0 AND collected IS NOT NULL", [now(), $cid])->rowCount();
+        flash("تمت تسوية $n طلب للمندوب.");
+        redirect(aurl('couriers'));
+    }
+    view('couriers', ['title' => 'المناديب والتحصيل',
+        'items' => rows("SELECT a.id, a.name, a.phone, a.active,
+            (SELECT COUNT(*) FROM orders o WHERE o.courier_id = a.id AND o.status = 'shipping') pending,
+            (SELECT COUNT(*) FROM orders o WHERE o.courier_id = a.id AND o.status = 'delivered' AND o.collected_at LIKE ?) today,
+            (SELECT COALESCE(SUM(collected),0) FROM orders o WHERE o.courier_id = a.id AND o.settled = 0 AND o.collected IS NOT NULL) owed,
+            (SELECT COUNT(*) FROM orders o WHERE o.courier_id = a.id AND o.settled = 0 AND o.collected IS NOT NULL) owed_n
+            FROM admins a WHERE a.role = 'courier' ORDER BY a.active DESC, a.name", [date('Y-m-d') . '%']),
+        'unsettled' => rows("SELECT o.*, a.name courier FROM orders o JOIN admins a ON a.id = o.courier_id WHERE o.settled = 0 AND o.collected IS NOT NULL ORDER BY o.collected_at DESC LIMIT 100")]);
+    break;
+
+/* ================= السلات المتروكة ================= */
+case 'abandoned':
+    if (is_post() && ($id = int_in('id'))) {
+        $a = row('SELECT * FROM abandoned WHERE id = ?', [$id]);
+        if ($a && send_abandoned_reminder($a)) flash('تم إرسال التذكير.'); else flash('تعذر الإرسال. تأكد من تفعيل مزود الرسائل.', 'err');
+        redirect(aurl('abandoned'));
+    }
+    $mins = date('Y-m-d H:i:s', time() - 1800);
+    view('abandoned', ['title' => 'السلات المتروكة',
+        'items' => rows('SELECT * FROM abandoned WHERE recovered_order_id IS NULL AND updated_at < ? ORDER BY updated_at DESC LIMIT 100', [$mins]),
+        'recovered' => (int)val('SELECT COUNT(*) FROM abandoned WHERE recovered_order_id IS NOT NULL AND reminded_at IS NOT NULL')]);
+    break;
+
+/* ================= طلبات «أعلمني عند التوفر» ================= */
+case 'stock_alerts':
+    view('stock_alerts', ['title' => 'طلبات «أعلمني عند التوفر»',
+        'items' => rows('SELECT p.id, p.name, p.stock, COUNT(*) n, MAX(s.created_at) last FROM stock_alerts s JOIN products p ON p.id = s.product_id WHERE s.notified_at IS NULL GROUP BY p.id, p.name, p.stock ORDER BY n DESC'),
+        'sent' => (int)val('SELECT COUNT(*) FROM stock_alerts WHERE notified_at IS NOT NULL')]);
+    break;
+
+/* ================= التقييمات ================= */
+case 'reviews':
+    if (is_post() && ($id = int_in('id'))) {
+        if (input('act') === 'delete') {
+            $rv = row('SELECT photo FROM reviews WHERE id = ?', [$id]);
+            if ($rv && $rv['photo']) @unlink(ROOT . '/' . $rv['photo']);
+            q('DELETE FROM reviews WHERE id = ?', [$id]);
+            flash('تم حذف التقييم.');
+        } else { q('UPDATE reviews SET approved = ? WHERE id = ?', [input('act') === 'approve' ? 1 : 0, $id]); flash('تم تحديث التقييم.'); }
+        redirect(aurl('reviews', array_filter(['f' => input('f')])));
+    }
+    if (is_post() && input('act') === 'auto') { set_setting('reviews_auto', input('reviews_auto') ? '1' : '0'); flash('تم الحفظ.'); redirect(aurl('reviews')); }
+    $f = input('f') === 'all' ? '' : 'WHERE r.approved = 0';
+    view('reviews', ['title' => 'تقييمات العملاء', 'items' => rows("SELECT r.*, p.name product FROM reviews r JOIN products p ON p.id = r.product_id $f ORDER BY r.id DESC LIMIT 100")]);
+    break;
+
+/* ================= الفروع ================= */
+case 'branches':
+    if (is_post()) {
+        $id = int_in('id');
+        if (input('act') === 'delete' && $id) { q('DELETE FROM branches WHERE id = ?', [$id]); flash('تم حذف الفرع.'); }
+        else {
+            $d = ['name' => mb_substr((string)input('name'), 0, 120), 'address' => mb_substr((string)input('address'), 0, 300), 'phone' => normalize_phone((string)input('phone')),
+                  'pickup' => input('pickup') ? 1 : 0, 'active' => input('active') ? 1 : 0, 'sort' => int_in('sort')];
+            if ($d['name'] === '') flash('اكتب اسم الفرع.', 'err');
+            else { $id ? update('branches', $d, $id) : insert('branches', $d); flash('تم حفظ الفرع.'); }
+        }
+        redirect(aurl('branches'));
+    }
+    view('branches', ['title' => 'الفروع', 'items' => rows("SELECT b.*, (SELECT COUNT(*) FROM orders o WHERE o.branch_id = b.id AND o.status <> 'cancelled') n FROM branches b ORDER BY sort, name"),
+        'edit' => int_in('edit') ? row('SELECT * FROM branches WHERE id = ?', [int_in('edit')]) : null]);
+    break;
+
+/* ================= المصروفات ================= */
+case 'expenses':
+    if (is_post()) {
+        $id = int_in('id');
+        if (input('act') === 'delete' && $id) { q('DELETE FROM expenses WHERE id = ?', [$id]); flash('تم حذف المصروف.'); }
+        else {
+            $d = ['title' => mb_substr((string)input('title'), 0, 150), 'amount' => max(0, int_in('amount')), 'category' => mb_substr((string)input('category'), 0, 60),
+                  'spent_on' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)input('spent_on')) ? input('spent_on') : date('Y-m-d'), 'note' => mb_substr((string)input('note'), 0, 500)];
+            if ($d['title'] === '' || $d['amount'] < 1) flash('اكتب البند والمبلغ.', 'err');
+            else { if ($id) update('expenses', $d, $id); else insert('expenses', $d + ['admin_id' => $A['id'], 'created_at' => now()]); flash('تم حفظ المصروف.'); }
+        }
+        redirect(aurl('expenses', array_filter(['m' => input('m')])));
+    }
+    $m = preg_match('/^\d{4}-\d{2}$/', (string)input('m')) ? input('m') : date('Y-m');
+    view('expenses', ['title' => 'المصروفات', 'm' => $m,
+        'items' => rows('SELECT * FROM expenses WHERE spent_on LIKE ? ORDER BY spent_on DESC, id DESC', [$m . '%']),
+        'byCat' => rows('SELECT category, SUM(amount) s FROM expenses WHERE spent_on LIKE ? GROUP BY category ORDER BY s DESC', [$m . '%']),
+        'cats'  => array_column(rows('SELECT DISTINCT category FROM expenses WHERE category <> \'\' ORDER BY category'), 'category'),
+        'edit'  => int_in('edit') ? row('SELECT * FROM expenses WHERE id = ?', [int_in('edit')]) : null]);
+    break;
+
+/* ================= النسخ الاحتياطي ================= */
+case 'backups':
+    if (is_post()) {
+        [$okk, $msg] = run_backup();
+        flash($okk ? 'تم إنشاء النسخة: ' . $msg : $msg, $okk ? 'ok' : 'err');
+        redirect(aurl('backups'));
+    }
+    if (($f = (string)input('download')) !== '') {
+        $path = backup_dir() . '/' . basename($f);
+        if (!preg_match('/^backup-[\d_-]+\.(sqlite|sql)(\.gz)?$/', basename($f)) || !is_file($path)) { http_response_code(404); exit('غير موجود'); }
+        header('Content-Type: application/octet-stream');
+        header('Content-Disposition: attachment; filename="' . basename($f) . '"');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+        exit;
+    }
+    view('backups', ['title' => 'النسخ الاحتياطي', 'items' => list_backups()]);
+    break;
 
 /* ================= الأقسام ================= */
 case 'categories':
@@ -275,8 +505,19 @@ case 'order':
             $chg['status'] = $st;
         }
         if (isset(PAYMENT_STATUSES[$ps]) && $ps !== $o['payment_status']) $chg['payment_status'] = $ps;
+        if (isset($_POST['courier_id'])) {
+            $cid = int_in('courier_id') ?: null;
+            if ($cid && !row("SELECT id FROM admins WHERE id = ? AND role = 'courier' AND active = 1", [$cid])) $cid = null;
+            if ($cid !== ($o['courier_id'] !== null ? (int)$o['courier_id'] : null)) {
+                $chg['courier_id'] = $cid;
+                if ($cid && in_array($chg['status'] ?? $o['status'], ['new', 'confirmed', 'preparing'], true)) $chg['status'] = 'shipping';
+                $cn = $cid ? val('SELECT name FROM admins WHERE id = ?', [$cid]) : null;
+                $note = trim($note . ' ' . ($cid ? 'تعيين المندوب: ' . $cn : 'إلغاء تعيين المندوب'));
+            }
+        }
         if ($chg || $note !== '') {
             if ($chg) update('orders', $chg + ['updated_at' => now()], (int)$o['id']);
+            if (isset($chg['status'])) on_status_change((int)$o['id'], $chg['status']);
             $txt = [];
             if (isset($chg['status'])) $txt[] = 'الحالة: ' . status_label($chg['status']);
             if (isset($chg['payment_status'])) $txt[] = 'الدفع: ' . PAYMENT_STATUSES[$chg['payment_status']];
@@ -289,7 +530,9 @@ case 'order':
     view('order', ['title' => 'الطلب ' . $o['number'], 'o' => $o,
         'items' => rows('SELECT * FROM order_items WHERE order_id = ?', [$o['id']]),
         'log'   => rows('SELECT l.*, a.name admin FROM order_log l LEFT JOIN admins a ON a.id = l.admin_id WHERE order_id = ? ORDER BY l.id DESC', [$o['id']]),
-        'cust'  => $o['customer_id'] ? row('SELECT * FROM customers WHERE id = ?', [$o['customer_id']]) : null]);
+        'cust'  => $o['customer_id'] ? row('SELECT * FROM customers WHERE id = ?', [$o['customer_id']]) : null,
+        'couriers' => rows("SELECT id, name FROM admins WHERE role = 'courier' AND active = 1 ORDER BY name"),
+        'branch' => $o['branch_id'] ? row('SELECT * FROM branches WHERE id = ?', [$o['branch_id']]) : null]);
     break;
 
 case 'invoice':
@@ -317,7 +560,7 @@ case 'coupons':
             $d = ['code' => $code, 'type' => input('type') === 'fixed' ? 'fixed' : 'percent', 'value' => max(0, int_in('value')),
                   'min_total' => max(0, int_in('min_total')), 'max_uses' => input('max_uses') === '' ? null : max(1, int_in('max_uses')),
                   'expires' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)input('expires')) ? input('expires') . ' 23:59:59' : null,
-                  'active' => input('active') ? 1 : 0];
+                  'active' => input('active') ? 1 : 0, 'influencer' => mb_substr((string)input('influencer'), 0, 120) ?: null, 'commission' => max(0, min(50, int_in('commission')))];
             if ($code === '' || $d['value'] < 1) flash('اكتب الكود وقيمة الخصم.', 'err');
             elseif ($d['type'] === 'percent' && $d['value'] > 90) flash('نسبة الخصم يجب ألا تتجاوز 90%.', 'err');
             elseif (row('SELECT id FROM coupons WHERE UPPER(code) = ? AND id <> ?', [$code, $id])) flash('هذا الكود مستخدم.', 'err');
@@ -372,14 +615,24 @@ case 'reports':
         exit;
     }
     view('reports', [
-        'title' => 'التقارير', 'from' => $from, 'to' => $to, 'daily' => $daily,
+        'title' => 'التقارير والأرباح', 'from' => $from, 'to' => $to, 'daily' => $daily,
         'tot'   => row("SELECT COUNT(*) n, COALESCE(SUM(total),0) s, COALESCE(SUM(discount),0) d, COALESCE(SUM(delivery_fee),0) f $base", $rng),
         'cancelled' => (int)val("SELECT COUNT(*) FROM orders WHERE status = 'cancelled' AND created_at BETWEEN ? AND ?", $rng),
         'byPay' => rows("SELECT payment, COUNT(*) n, SUM(total) s $base GROUP BY payment ORDER BY s DESC", $rng),
         'byZone' => rows("SELECT zone_name, COUNT(*) n, SUM(total) s $base GROUP BY zone_name ORDER BY s DESC LIMIT 10", $rng),
         'top'   => rows("SELECT oi.name, SUM(oi.qty) q, SUM(oi.line_total) s FROM order_items oi JOIN orders o ON o.id = oi.order_id
                          WHERE o.status <> 'cancelled' AND o.created_at BETWEEN ? AND ? GROUP BY oi.name ORDER BY s DESC LIMIT 10", $rng),
-        'coupons' => rows("SELECT coupon_code, COUNT(*) n, SUM(discount) d $base AND coupon_code IS NOT NULL GROUP BY coupon_code ORDER BY n DESC", $rng),
+        'coupons' => rows("SELECT o.coupon_code, c.influencer, c.commission, COUNT(*) n, SUM(o.discount) d, SUM(o.subtotal - o.discount) net
+                           FROM orders o LEFT JOIN coupons c ON UPPER(c.code) = UPPER(o.coupon_code)
+                           WHERE o.status <> 'cancelled' AND o.created_at BETWEEN ? AND ? AND o.coupon_code IS NOT NULL GROUP BY o.coupon_code, c.influencer, c.commission ORDER BY n DESC", $rng),
+        'profit' => [
+            'revenue'  => (int)val("SELECT COALESCE(SUM(subtotal - discount - points_discount),0) $base", $rng),
+            'cogs'     => (int)val("SELECT COALESCE(SUM(oi.cost * oi.qty),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.status <> 'cancelled' AND o.created_at BETWEEN ? AND ?", $rng),
+            'expenses' => (int)val('SELECT COALESCE(SUM(amount),0) FROM expenses WHERE spent_on BETWEEN ? AND ?', [$from, $to]),
+            'nocost'   => (int)val("SELECT COUNT(DISTINCT oi.product_id) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.status <> 'cancelled' AND o.created_at BETWEEN ? AND ? AND oi.cost = 0", $rng),
+        ],
+        'bySource' => rows("SELECT source, COUNT(*) n, SUM(total) s $base GROUP BY source", $rng),
+        'byBranch' => rows("SELECT b.name, COUNT(*) n, SUM(o.total) s FROM orders o JOIN branches b ON b.id = o.branch_id WHERE o.status <> 'cancelled' AND o.created_at BETWEEN ? AND ? GROUP BY b.name ORDER BY s DESC", $rng),
     ]);
     break;
 
@@ -422,15 +675,54 @@ case 'page_edit':
     view('page_edit', ['title' => $pg ? 'تعديل: ' . $pg['title'] : 'صفحة جديدة', 'pg' => $pg, 'core' => $pg && in_array($pg['slug'], $core, true)]);
     break;
 
+/* ================= الربط والرسائل ================= */
+case 'integrations':
+    $keys = ['sms_mode', 'sms_url', 'sms_method', 'sms_body', 'sms_content_type', 'sms_headers', 'sms_success', 'wa_token', 'wa_phone_id', 'wa_template', 'wa_lang',
+             'ga4_id', 'meta_pixel'];
+    foreach (array_keys(MSG_DEFAULTS) as $mk) $keys[] = 'msg_' . $mk;
+    if (is_post()) {
+        $act = input('act');
+        if ($act === 'api_token') {
+            set_setting('api_token', bin2hex(random_bytes(24)));
+            flash('تم إنشاء رمز جديد للواجهة. الرمز القديم لم يعد يعمل.');
+            redirect(aurl('integrations') . '#api');
+        }
+        if ($act === 'cron_key') {
+            set_setting('cron_key', bin2hex(random_bytes(16)));
+            flash('تم إنشاء مفتاح جديد للمهام التلقائية.');
+            redirect(aurl('integrations') . '#cron');
+        }
+        foreach ($keys as $k) if (isset($_POST[$k])) set_setting($k, mb_substr((string)$_POST[$k], 0, 3000));
+        foreach (['otp_enabled', 'api_enabled', 'abandoned_auto'] as $k) set_setting($k, input($k) ? '1' : '0');
+        foreach (['new', 'confirmed', 'preparing', 'shipping', 'delivered', 'cancelled'] as $s) set_setting('msg_on_' . $s, input('msg_on_' . $s) ? '1' : '0');
+        set_setting('abandoned_hours', (string)max(1, int_in('abandoned_hours', 3)));
+        flash('تم حفظ إعدادات الربط.');
+        if ($act === 'test_msg') {
+            $to = normalize_phone((string)input('test_phone'));
+            [$okk, $resp] = send_message($to, 'رسالة تجريبية من ' . setting('store_name', 'بن ياسين') . '. الرسائل تعمل ✓', 'test');
+            flash($okk ? 'تم إرسال الرسالة التجريبية. الرد: ' . mb_substr((string)$resp, 0, 150) : 'لم تُرسل: ' . mb_substr((string)$resp, 0, 200), $okk ? 'ok' : 'err');
+        }
+        redirect(aurl('integrations'));
+    }
+    if (setting('cron_key', '') === '') set_setting('cron_key', bin2hex(random_bytes(16)));
+    view('integrations', ['title' => 'الربط والرسائل']);
+    break;
+
+case 'messages':
+    $pg = paginate((int)val('SELECT COUNT(*) FROM messages'), 50);
+    view('messages', ['title' => 'سجل الرسائل', 'pg' => $pg, 'items' => rows("SELECT * FROM messages ORDER BY id DESC LIMIT {$pg['per']} OFFSET {$pg['offset']}")]);
+    break;
+
 /* ================= الإعدادات ================= */
 case 'settings':
     $keys = ['store_name', 'tagline', 'meta_description', 'topbar_text', 'hero_title', 'hero_title2', 'hero_text', 'promo_title', 'promo_text', 'promo_code',
              'phone_main', 'phone_orders', 'phone_service', 'phone_complaints', 'phone_payments', 'phone_returns', 'whatsapp',
              'sar_rate', 'default_currency', 'free_shipping_over', 'low_stock', 'wallets', 'footer_about', 'security_note',
-             'tg_token', 'tg_chat_id', 'site_url', 'og_image_note'];
+             'tg_token', 'tg_chat_id', 'site_url', 'og_image_note', 'points_per_1000', 'point_value', 'points_min', 'points_max_pct'];
     if (is_post()) {
         foreach ($keys as $k) set_setting($k, mb_substr((string)input($k), 0, 2000));
         set_setting('tg_notify', input('tg_notify') ? '1' : '0');
+        set_setting('points_enabled', input('points_enabled') ? '1' : '0');
         foreach (['cod', 'transfer', 'whatsapp'] as $m) set_setting('pay_' . $m, input('pay_' . $m) ? '1' : '0');
         flash('تم حفظ الإعدادات.');
         if (input('act') === 'tg_test') {
@@ -447,12 +739,26 @@ case 'settings':
 case 'admins':
     if (is_post()) {
         $act = input('act');
+        $role = array_key_exists((string)input('role'), ROLES) ? (string)input('role') : 'orders';
         if ($act === 'add') {
             $u = (string)input('username'); $pw = (string)($_POST['password'] ?? '');
             if (!preg_match('/^[a-zA-Z0-9_.-]{3,40}$/', $u)) flash('اسم المستخدم بالإنجليزية (3 أحرف على الأقل).', 'err');
             elseif (mb_strlen($pw) < 8) flash('كلمة المرور 8 أحرف على الأقل.', 'err');
             elseif (row('SELECT id FROM admins WHERE username = ?', [$u])) flash('اسم المستخدم موجود.', 'err');
-            else { insert('admins', ['name' => mb_substr((string)input('name'), 0, 100) ?: $u, 'username' => $u, 'password_hash' => password_hash($pw, PASSWORD_DEFAULT), 'created_at' => now()]); flash('تمت إضافة المشرف.'); }
+            else { insert('admins', ['name' => mb_substr((string)input('name'), 0, 100) ?: $u, 'username' => $u, 'password_hash' => password_hash($pw, PASSWORD_DEFAULT), 'role' => $role, 'phone' => normalize_phone((string)input('phone')), 'active' => 1, 'created_at' => now()]); flash('تمت إضافة الموظف.'); }
+        } elseif ($act === 'update') {
+            $id = int_in('id');
+            if ($id === (int)$A['id']) flash('لا يمكنك تغيير دورك أو إيقاف حسابك.', 'err');
+            else {
+                $d = ['role' => $role, 'active' => input('active') ? 1 : 0, 'phone' => normalize_phone((string)input('phone'))];
+                $np = (string)($_POST['new_password'] ?? '');
+                if ($np !== '') {
+                    if (mb_strlen($np) < 8) { flash('كلمة المرور 8 أحرف على الأقل.', 'err'); redirect(aurl('admins')); }
+                    $d['password_hash'] = password_hash($np, PASSWORD_DEFAULT);
+                }
+                update('admins', $d, $id);
+                flash('تم تحديث الموظف.');
+            }
         } elseif ($act === 'password') {
             $me = row('SELECT * FROM admins WHERE id = ?', [$A['id']]);
             $np = (string)($_POST['new_password'] ?? '');
@@ -462,11 +768,12 @@ case 'admins':
         } elseif ($act === 'delete') {
             $id = int_in('id');
             if ($id === (int)$A['id']) flash('لا يمكنك حذف حسابك.', 'err');
-            else { q('DELETE FROM admins WHERE id = ?', [$id]); flash('تم حذف المشرف.'); }
+            elseif (val('SELECT COUNT(*) FROM orders WHERE courier_id = ?', [$id]) || val('SELECT COUNT(*) FROM order_log WHERE admin_id = ?', [$id])) { update('admins', ['active' => 0], $id); flash('للموظف سجل في الطلبات، فتم إيقاف حسابه بدل حذفه.', 'warn'); }
+            else { q('DELETE FROM admins WHERE id = ?', [$id]); flash('تم حذف الموظف.'); }
         }
         redirect(aurl('admins'));
     }
-    view('admins', ['title' => 'المشرفون', 'items' => rows('SELECT id, name, username, created_at FROM admins ORDER BY id')]);
+    view('admins', ['title' => 'الموظفون والصلاحيات', 'items' => rows('SELECT id, name, username, role, phone, active, created_at FROM admins ORDER BY active DESC, id')]);
     break;
 
 default:

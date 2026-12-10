@@ -31,6 +31,12 @@ $t = function ($k, $l, $d = '', $h = '') use ($s) { echo '<div class="f"><label 
     <div class="card"><h2>أرقام التواصل</h2>
       <?php $t('whatsapp', 'رقم الواتساب بالصيغة الدولية', '967785566941', 'بدون + أو أصفار في البداية. تصل إليه طلبات الواتساب.'); $t('phone_main', 'الرقم العام', '785566940'); $t('phone_orders', 'الطلبات', '785566941'); $t('phone_service', 'خدمة العملاء', '785566942'); $t('phone_complaints', 'الشكاوى', '785566943'); $t('phone_payments', 'الدفع والفواتير', '785566944'); $t('phone_returns', 'المرتجعات', '785566945'); ?>
     </div>
+    <div class="card"><h2>نقاط الولاء</h2>
+      <label class="chk"><input type="checkbox" name="points_enabled" value="1" <?= setting('points_enabled', '0') === '1' ? 'checked' : '' ?>> تفعيل نقاط الولاء للعملاء المسجلين</label>
+      <div class="g2"><?php $t('points_per_1000', 'نقاط لكل 1,000 ر.ي', '10'); $t('point_value', 'قيمة النقطة (ر.ي)', '10'); ?></div>
+      <div class="g2"><?php $t('points_min', 'أقل رصيد للاستخدام', '100'); $t('points_max_pct', 'أقصى خصم بالنقاط من الطلب %', '50'); ?></div>
+      <div class="hint">مثال الإعدادات الافتراضية: طلب بـ 20,000 ر.ي يعطي 200 نقطة = 2,000 ر.ي خصم في طلب قادم (عائد 10%). تُضاف النقاط بعد تسليم الطلب، وتُسحب إذا أُلغي.</div>
+    </div>
     <div class="card" id="tg"><h2>تنبيهات الطلبات على تيليجرام</h2>
       <label class="chk"><input type="checkbox" name="tg_notify" value="1" <?= setting('tg_notify', '1') === '1' ? 'checked' : '' ?>> أرسل رسالة مع كل طلب جديد</label>
       <?php $t('tg_token', 'رمز البوت (Bot Token)', '', 'من @BotFather في تيليجرام: أرسل /newbot واتبع الخطوات، ثم انسخ الرمز هنا.'); $t('tg_chat_id', 'رقم المحادثة (Chat ID)', '', 'أرسل أي رسالة لبوتك، ثم أرسل رسالة لـ @userinfobot ليعطيك رقمك. لمجموعة: أضف البوت للمجموعة.'); ?>

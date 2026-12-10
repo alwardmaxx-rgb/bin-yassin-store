@@ -33,6 +33,9 @@ jobs:
       - name: تشغيل الاختبار الشامل
         run: python tests/e2e_test.py
 
+      - name: اختبار المميزات المتقدمة
+        run: python tests/features_test.py
+
       - name: حفظ لقطات الشاشة
         if: always()
         uses: actions/upload-artifact@v4

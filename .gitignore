@@ -1,5 +1,7 @@
 # قاعدة البيانات والملفات المرفوعة لا تُرفع إلى GitHub
 data/*.sqlite*
+data/backups/
+uploads/reviews/
 uploads/products/*/
 uploads/receipts/*/
 !uploads/products/index.html

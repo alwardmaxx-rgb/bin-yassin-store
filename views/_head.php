@@ -22,9 +22,16 @@ $ogt = ($title ?? '') !== '' && ($title ?? '') !== setting('store_name', 'بن �
 <meta property="og:url" content="<?= e($canon) ?>">
 <meta property="og:image" content="<?= e($ogi) ?>">
 <meta name="twitter:card" content="summary_large_image">
+<?php $px = preg_replace('/\D/', '', (string)setting('meta_pixel', '')); $ga = preg_match('/^G-[A-Z0-9]{4,15}$/', (string)setting('ga4_id', '')) ? setting('ga4_id') : ''; ?>
+<?php if ($ga): ?><script async src="https://www.googletagmanager.com/gtag/js?id=<?= e($ga) ?>"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','<?= e($ga) ?>');</script><?php endif; ?>
+<?php if ($px): ?><script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','<?= e($px) ?>');fbq('track','PageView');</script><?php endif; ?>
 <?php if (!empty($jsonld)): ?><script type="application/ld+json"><?= json_encode($jsonld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script><?php endif; ?>
 <meta name="theme-color" content="#001745">
 <link rel="icon" href="<?= asset('assets/img/favicon.png') ?>">
+<link rel="manifest" href="<?= base() ?>/manifest.webmanifest">
+<link rel="apple-touch-icon" href="<?= base() ?>/assets/img/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="<?= e(setting('store_name', 'بن ياسين')) ?>">
 <link rel="preload" href="<?= base() ?>/assets/fonts/Cairo-Bold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="<?= asset('assets/css/store.css') ?>">
 </head>

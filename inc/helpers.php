@@ -240,6 +240,7 @@ const PAYMENT_METHODS = [
     'cod'      => 'الدفع عند الاستلام',
     'transfer' => 'تحويل عبر محفظة أو بنك',
     'whatsapp' => 'الطلب عبر الواتساب',
+    'cash'     => 'نقداً في المحل',
 ];
 const PAYMENT_STATUSES = [
     'unpaid'   => 'غير مدفوع',
@@ -269,7 +270,7 @@ function admin(): ?array
     static $a = false;
     if ($a !== false) return $a;
     $id = $_SESSION['admin_id'] ?? 0;
-    $a = $id ? row('SELECT id, name, username FROM admins WHERE id = ?', [$id]) : null;
+    $a = $id ? row('SELECT id, name, username, role, phone FROM admins WHERE id = ? AND COALESCE(active, 1) = 1', [$id]) : null;
     return $a;
 }
 
@@ -290,4 +291,49 @@ function render(string $view, array $vars = []): void
 {
     extract($vars, EXTR_SKIP);
     require ROOT . '/views/' . $view . '.php';
+}
+
+/* ============ الأدوار والصلاحيات ============ */
+const ROLES = [
+    'admin'   => 'مدير عام',
+    'manager' => 'مشرف',
+    'orders'  => 'موظف طلبات',
+    'stock'   => 'موظف مخزن',
+    'cashier' => 'كاشير',
+    'courier' => 'مندوب توصيل',
+];
+
+/** الصفحات المسموحة لكل دور (المدير العام يرى كل شيء) */
+function role_pages(string $role): array
+{
+    $orders = ['dashboard', 'orders', 'order', 'invoice', 'receipt', 'poll', 'customers'];
+    $stock  = ['products', 'product', 'categories', 'stock', 'import', 'export_products', 'stock_alerts'];
+    $pos    = ['pos', 'pos_search', 'pos_checkout', 'invoice', 'poll'];
+    $mgr    = ['product_delete', 'coupons', 'zones', 'branches', 'pages', 'page_edit', 'reviews', 'abandoned', 'messages', 'couriers', 'reports', 'expenses', 'my_deliveries', 'deliver'];
+    return match ($role) {
+        'manager' => array_merge($orders, $stock, $pos, $mgr),
+        'orders'  => $orders,
+        'stock'   => array_merge($stock, ['poll']),
+        'cashier' => $pos,
+        'courier' => ['my_deliveries', 'deliver'],
+        default   => [],
+    };
+}
+
+function can(string $page, ?array $a = null): bool
+{
+    $a = $a ?? admin();
+    if (!$a) return false;
+    if (($a['role'] ?? 'admin') === 'admin') return true;
+    return in_array($page, role_pages($a['role']), true);
+}
+
+function home_page_for(array $a): string
+{
+    return match ($a['role'] ?? 'admin') {
+        'courier' => 'my_deliveries',
+        'cashier' => 'pos',
+        'stock'   => 'products',
+        default   => 'dashboard',
+    };
 }

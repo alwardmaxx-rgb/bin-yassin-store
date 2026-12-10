@@ -95,3 +95,89 @@
   check();
   setInterval(check, 30000);
 })();
+
+// نقطة البيع
+(() => {
+  const root = document.getElementById('pos');
+  if (!root) return;
+  const $ = s => document.querySelector(s);
+  const fmt = n => Math.round(n).toLocaleString('en-US') + ' ر.ي';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let cart = [];
+  const scan = $('#scan'), res = $('#results');
+  const render = () => {
+    const box = $('#lines');
+    if (!cart.length) box.innerHTML = '<div class="empty">امسح منتجاً لإضافته</div>';
+    else box.innerHTML = cart.map((l, i) => `<div class="pl"><div><b>${esc(l.name)}</b>${l.opt ? `<small>${esc(l.opt)}</small>` : ''}<small>${fmt(l.price)}</small></div><input type="number" min="1" value="${l.qty}" data-i="${i}" aria-label="الكمية"><b>${fmt(l.price * l.qty)}</b><button type="button" class="x" data-rm="${i}" aria-label="حذف">×</button></div>`).join('');
+    const sub = cart.reduce((s, l) => s + l.price * l.qty, 0);
+    const disc = Math.min(sub, Math.max(0, +$('#disc').value || 0));
+    const tot = sub - disc, paid = +$('#paid').value || 0;
+    $('#sub').textContent = fmt(sub); $('#tot').textContent = fmt(tot);
+    $('#change').textContent = paid > tot ? fmt(paid - tot) : '—';
+    $('#checkout').disabled = !cart.length;
+  };
+  const add = (p, vals = [], opt = '', diff = 0) => {
+    const key = p.id + ':' + vals.join('-');
+    const ex = cart.find(l => l.key === key);
+    if (ex) ex.qty++; else cart.push({ key, pid: p.id, vals, name: p.name, opt, price: p.price + diff, qty: 1 });
+    render();
+  };
+  const choose = p => {
+    if (!p.options.length) return add(p);
+    const dlg = $('#optDlg');
+    $('#optTitle').textContent = p.name;
+    $('#optBody').innerHTML = p.options.map(o => `<div class="f"><label>${esc(o.name)}</label><select data-o="${o.id}">${o.values.map(v => `<option value="${v.id}" data-diff="${v.diff}" data-label="${esc(v.value)}" ${v.stock === 0 ? 'disabled' : ''}>${esc(v.value)}${v.diff ? ' (' + (v.diff > 0 ? '+' : '') + v.diff + ')' : ''}</option>`).join('')}</select></div>`).join('');
+    dlg.returnValue = '';
+    dlg.showModal();
+    dlg.onclose = () => {
+      if (dlg.returnValue !== 'ok') return scan.focus();
+      const sels = [...dlg.querySelectorAll('select')];
+      const vals = sels.map(s => +s.value), diff = sels.reduce((a, s) => a + +s.selectedOptions[0].dataset.diff, 0);
+      add(p, vals, sels.map(s => s.previousElementSibling.textContent + ': ' + s.selectedOptions[0].dataset.label).join('، '), diff);
+      scan.focus();
+    };
+  };
+  let items = [];
+  const search = async (q, enter) => {
+    const r = await fetch(root.dataset.search + '&q=' + encodeURIComponent(q), { credentials: 'same-origin' });
+    const d = await r.json();
+    items = d.items;
+    res.innerHTML = items.map((p, i) => `<button type="button" class="pos-item ${p.stock < 1 ? 'out' : ''}" data-i="${i}"><img src="${esc(p.image)}" alt=""><div><b>${esc(p.name)}</b>${fmt(p.price)}<small> | ${p.stock} متوفر</small></div></button>`).join('') || '<div class="empty">لا نتائج</div>';
+    if (enter && d.exact && items[0]) { choose(items[0]); scan.value = ''; }
+  };
+  let t;
+  scan.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => search(scan.value, false), 250); });
+  scan.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(scan.value, true); } });
+  res.addEventListener('click', e => { const b = e.target.closest('.pos-item'); if (b) { choose(items[+b.dataset.i]); } });
+  $('#lines').addEventListener('change', e => { if (e.target.dataset.i) { cart[+e.target.dataset.i].qty = Math.max(1, +e.target.value || 1); render(); } });
+  $('#lines').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { cart.splice(+b.dataset.rm, 1); render(); } });
+  ['#disc', '#paid'].forEach(s => $(s).addEventListener('input', render));
+  $('#clearCart').addEventListener('click', () => { cart = []; render(); scan.focus(); });
+  $('#checkout').addEventListener('click', async () => {
+    const btn = $('#checkout'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+    const body = new URLSearchParams({ _csrf: root.dataset.csrf, payload: JSON.stringify({
+      items: cart.map(l => ({ pid: l.pid, vals: l.vals, qty: l.qty })), discount: +$('#disc').value || 0, payment: $('#pay').value,
+      branch_id: $('#branch').value, name: $('#cname').value, phone: $('#cphone').value }) });
+    try {
+      const r = await fetch(root.dataset.checkout, { method: 'POST', body, credentials: 'same-origin' });
+      const d = await r.json();
+      const done = $('#done'); done.hidden = false;
+      if (d.ok) {
+        done.className = 'flash flash-ok';
+        done.innerHTML = `تم البيع: ${esc(d.number)} بقيمة ${fmt(d.total)}. <a href="${esc(d.invoice)}" target="_blank" style="text-decoration:underline">طباعة الفاتورة</a>`;
+        cart = []; $('#disc').value = 0; $('#paid').value = ''; $('#cname').value = ''; $('#cphone').value = '';
+        search(scan.value, false);
+      } else { done.className = 'flash flash-err'; done.textContent = d.error || 'تعذر الحفظ'; }
+    } catch (e) { $('#done').hidden = false; $('#done').className = 'flash flash-err'; $('#done').textContent = 'تعذر الاتصال'; }
+    btn.textContent = 'إتمام البيع'; render(); scan.focus();
+  });
+  search('', false); render();
+})();
+
+// إظهار إعدادات مزود الرسائل حسب الطريقة المختارة
+(() => {
+  const m = document.getElementById('sms_mode');
+  if (!m) return;
+  const upd = () => document.querySelectorAll('fieldset[data-mode]').forEach(f => f.hidden = f.dataset.mode !== m.value);
+  m.addEventListener('change', upd); upd();
+})();

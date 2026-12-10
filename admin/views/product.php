@@ -16,8 +16,13 @@ $v = fn($k, $d = '') => e($p[$k] ?? $d);
         <div class="f"><label for="sale_price">سعر العرض (اختياري)</label><input id="sale_price" type="number" name="sale_price" min="0" value="<?= $v('sale_price') ?>"></div>
         <div class="f"><label for="sale_ends">ينتهي العرض في</label><input id="sale_ends" type="date" name="sale_ends" value="<?= e(substr((string)($p['sale_ends'] ?? ''), 0, 10)) ?>"><div class="hint">اتركه فارغاً لعرض دائم</div></div>
       </div>
-      <div class="g2">
+      <div class="g4">
+        <div class="f"><label for="sku">رمز المنتج (SKU)</label><input id="sku" type="text" name="sku" value="<?= $v('sku') ?>" dir="ltr" placeholder="مثل: POT-24"></div>
+        <div class="f"><label for="barcode">الباركود</label><input id="barcode" type="text" name="barcode" value="<?= $v('barcode') ?>" dir="ltr" inputmode="numeric"></div>
+        <div class="f"><label for="cost">تكلفة الشراء (ر.ي)</label><input id="cost" type="number" name="cost" min="0" value="<?= $v('cost', '0') ?>"><div class="hint">لحساب الأرباح، لا تظهر للعملاء</div></div>
         <div class="f"><label for="stock">الكمية في المخزون</label><input id="stock" type="number" name="stock" min="0" value="<?= $v('stock', '0') ?>"></div>
+      </div>
+      <div class="g2">
         <div class="f"><label for="slug">رابط المنتج (اختياري)</label><input id="slug" type="text" name="slug" value="<?= $v('slug') ?>" placeholder="يُنشأ تلقائياً من الاسم"></div>
       </div>
     </div>

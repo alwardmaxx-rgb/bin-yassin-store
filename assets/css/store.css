@@ -273,3 +273,23 @@ table.t th{color:var(--mut);font-size:13.5px}
 .prose ul{padding-right:22px;margin:6px 0}
 .prose li{margin:4px 0}
 .prose li::marker{color:var(--o)}
+
+/* التقييمات والنقاط وأعلمني */
+.stars{color:var(--o);letter-spacing:1px;font-size:15px}.stars i{color:#d6dbe6;font-style:normal}
+.rating-line{display:inline-flex;gap:6px;align-items:center;font-size:14px;margin-bottom:6px}.rating-line span{color:var(--mut)}
+.reviews{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.review{background:var(--soft);border-radius:var(--r);padding:14px}
+.review .rh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.review p{margin:6px 0;font-size:15px}
+.review img{width:100%;max-height:200px;object-fit:cover;border-radius:10px;margin:6px 0}
+.notify-me{background:var(--os);border-radius:var(--r);padding:14px;margin:14px 0}
+.points-use{display:flex;gap:8px;align-items:center;background:var(--os);border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:700;font-size:14px;cursor:pointer}
+.points-use input{accent-color:var(--o);width:18px;height:18px}
+.points-card{background:var(--n);color:#fff;border-radius:var(--r);padding:16px;margin-bottom:16px}
+.points-card span{color:#c9d0e6;font-size:14px}.points-card b{display:block;font-size:26px;color:var(--o)}.points-card small{color:#c9d0e6;display:block;margin-top:4px}
+.rate-form{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.rate-stars{display:inline-flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px;margin:4px 0}
+.rate-stars input{position:absolute;opacity:0}
+.rate-stars label{font-size:28px;color:#d6dbe6;cursor:pointer;margin:0;line-height:1}
+.rate-stars input:checked~label,.rate-stars label:hover,.rate-stars label:hover~label{color:var(--o)}
+.rate-stars input:focus-visible+label{outline:2px solid var(--o)}

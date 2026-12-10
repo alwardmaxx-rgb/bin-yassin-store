@@ -35,12 +35,17 @@ function place_order(array $d, array $sum): array
                 }
             }
         }
+        $pu = (int)($sum['points_used'] ?? 0);
+        if ($pu > 0) {
+            $st = q('UPDATE customers SET points = points - ? WHERE id = ? AND points >= ?', [$pu, $d['customer_id'], $pu]);
+            if ($st->rowCount() !== 1) throw new RuntimeException('رصيد النقاط غير كافٍ.');
+        }
         if ($sum['coupon']) {
             $c = $sum['coupon'];
             $st = q('UPDATE coupons SET used = used + 1 WHERE id = ? AND (max_uses IS NULL OR used < max_uses)', [$c['id']]);
             if ($st->rowCount() !== 1) throw new RuntimeException('انتهى عدد استخدامات الكوبون.');
         }
-        $cur = currency();
+        $cur = $d['currency'] ?? currency();
         $oid = insert('orders', [
             'number'         => new_order_number(),
             'customer_id'    => $d['customer_id'],
@@ -51,9 +56,9 @@ function place_order(array $d, array $sum): array
             'address'        => $d['address'],
             'notes'          => $d['notes'],
             'payment'        => $d['payment'],
-            'payment_status' => $d['payment'] === 'transfer' ? 'review' : 'unpaid',
+            'payment_status' => $d['payment_status'] ?? ($d['payment'] === 'transfer' ? 'review' : 'unpaid'),
             'receipt_path'   => $d['receipt'] ?? null,
-            'status'         => 'new',
+            'status'         => $d['status'] ?? 'new',
             'subtotal'       => $sum['subtotal'],
             'discount'       => $sum['discount'],
             'delivery_fee'   => $sum['fee'],
@@ -63,7 +68,18 @@ function place_order(array $d, array $sum): array
             'rate'           => $cur === 'SAR' ? sar_rate() : 1,
             'created_at'     => now(),
             'updated_at'     => now(),
+            'source'         => $d['source'] ?? 'web',
+            'branch_id'      => $d['branch_id'] ?? null,
+            'delivery_type'  => $d['delivery_type'] ?? 'delivery',
+            'points_used'    => $pu,
+            'points_discount' => (int)($sum['points_discount'] ?? 0),
+            'phone_verified' => (int)($d['phone_verified'] ?? 0),
+            'session_key'    => $d['session_key'] ?? null,
+            'collected'      => $d['collected'] ?? null,
+            'collected_at'   => isset($d['collected']) ? now() : null,
+            'settled'        => (int)($d['settled'] ?? 0),
         ]);
+        if ($pu > 0) insert('points_log', ['customer_id' => $d['customer_id'], 'order_id' => $oid, 'points' => -$pu, 'note' => 'استخدام نقاط في الطلب', 'created_at' => now()]);
         foreach ($sum['lines'] as $l) {
             insert('order_items', [
                 'order_id'   => $oid,
@@ -72,11 +88,12 @@ function place_order(array $d, array $sum): array
                 'options'    => $l['options'],
                 'option_ids' => implode(',', array_map(fn($v) => (int)$v['id'], $l['values'])),
                 'price'      => $l['unit'],
+                'cost'       => (int)($l['product']['cost'] ?? 0),
                 'qty'        => $l['qty'],
                 'line_total' => $l['total'],
             ]);
         }
-        insert('order_log', ['order_id' => $oid, 'status' => 'new', 'note' => 'تم إنشاء الطلب من المتجر', 'created_at' => now()]);
+        insert('order_log', ['order_id' => $oid, 'status' => $d['status'] ?? 'new', 'note' => $d['log_note'] ?? 'تم إنشاء الطلب من المتجر', 'admin_id' => $d['admin_id'] ?? null, 'created_at' => now()]);
         $pdo->commit();
         return [$oid, null];
     } catch (Throwable $ex) {
@@ -90,7 +107,9 @@ function restock_order(int $oid): void
 {
     foreach (rows('SELECT * FROM order_items WHERE order_id = ?', [$oid]) as $it) {
         if (!$it['product_id']) continue;
+        $was = (int)val('SELECT stock FROM products WHERE id = ?', [$it['product_id']]);
         q('UPDATE products SET stock = stock + ? WHERE id = ?', [$it['qty'], $it['product_id']]);
+        if ($was < 1) after_restock((int)$it['product_id']);
         foreach (array_filter(explode(',', (string)$it['option_ids'])) as $vid) {
             q('UPDATE product_option_values SET stock = stock + ? WHERE id = ? AND stock IS NOT NULL', [$it['qty'], (int)$vid]);
         }
