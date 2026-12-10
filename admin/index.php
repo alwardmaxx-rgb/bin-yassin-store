@@ -383,15 +383,61 @@ case 'reports':
     ]);
     break;
 
+/* ================= متابعة الطلبات الجديدة (للتنبيه) ================= */
+case 'poll':
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $last = row("SELECT id, number, name, total FROM orders ORDER BY id DESC LIMIT 1");
+    echo json_encode([
+        'new'    => (int)val("SELECT COUNT(*) FROM orders WHERE status = 'new'"),
+        'last'   => $last ? (int)$last['id'] : 0,
+        'label'  => $last ? 'طلب ' . $last['number'] . ' من ' . $last['name'] . ' بقيمة ' . money((int)$last['total'], 'YER') : '',
+        'url'    => $last ? aurl('order', ['id' => $last['id']]) : '',
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+
+/* ================= الصفحات ================= */
+case 'pages':
+    view('pages', ['title' => 'صفحات المتجر', 'items' => rows('SELECT id, slug, title, active, sort, updated_at FROM pages ORDER BY sort, id')]);
+    break;
+
+case 'page_edit':
+    $id = int_in('id');
+    $pg = $id ? row('SELECT * FROM pages WHERE id = ?', [$id]) : null;
+    $core = ['about', 'returns', 'shipping', 'privacy', 'terms'];
+    if (is_post()) {
+        if (input('act') === 'delete' && $pg) {
+            if (in_array($pg['slug'], $core, true)) flash('هذه صفحة أساسية، يمكنك إخفاؤها بدل حذفها.', 'err');
+            else { q('DELETE FROM pages WHERE id = ?', [$id]); flash('تم حذف الصفحة.'); }
+            redirect(aurl('pages'));
+        }
+        $title = mb_substr((string)input('title'), 0, 150);
+        if ($title === '') { flash('اكتب عنوان الصفحة.', 'err'); redirect(aurl('page_edit', $id ? ['id' => $id] : [])); }
+        $d = ['title' => $title, 'body' => (string)input('body'), 'sort' => int_in('sort'), 'active' => input('active') ? 1 : 0, 'updated_at' => now()];
+        if ($id) update('pages', $d, $id);
+        else { $d['slug'] = slugify((string)input('slug') ?: $title, 'pages'); $id = insert('pages', $d); }
+        flash('تم حفظ الصفحة.');
+        redirect(aurl('page_edit', ['id' => $id]));
+    }
+    view('page_edit', ['title' => $pg ? 'تعديل: ' . $pg['title'] : 'صفحة جديدة', 'pg' => $pg, 'core' => $pg && in_array($pg['slug'], $core, true)]);
+    break;
+
 /* ================= الإعدادات ================= */
 case 'settings':
     $keys = ['store_name', 'tagline', 'meta_description', 'topbar_text', 'hero_title', 'hero_title2', 'hero_text', 'promo_title', 'promo_text', 'promo_code',
              'phone_main', 'phone_orders', 'phone_service', 'phone_complaints', 'phone_payments', 'phone_returns', 'whatsapp',
-             'sar_rate', 'default_currency', 'free_shipping_over', 'low_stock', 'wallets', 'footer_about', 'security_note'];
+             'sar_rate', 'default_currency', 'free_shipping_over', 'low_stock', 'wallets', 'footer_about', 'security_note',
+             'tg_token', 'tg_chat_id', 'site_url', 'og_image_note'];
     if (is_post()) {
         foreach ($keys as $k) set_setting($k, mb_substr((string)input($k), 0, 2000));
+        set_setting('tg_notify', input('tg_notify') ? '1' : '0');
         foreach (['cod', 'transfer', 'whatsapp'] as $m) set_setting('pay_' . $m, input('pay_' . $m) ? '1' : '0');
         flash('تم حفظ الإعدادات.');
+        if (input('act') === 'tg_test') {
+            [$okk, $er] = tg_send('✅ رسالة تجريبية من متجر ' . input('store_name', 'بن ياسين') . '. التنبيهات تعمل.');
+            flash($okk ? 'وصلت الرسالة التجريبية إلى تيليجرام.' : 'لم تصل الرسالة: ' . $er, $okk ? 'ok' : 'err');
+            redirect(aurl('settings') . '#tg');
+        }
         redirect(aurl('settings'));
     }
     view('settings', ['title' => 'الإعدادات']);

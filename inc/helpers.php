@@ -70,12 +70,11 @@ function int_in(string $k, int $def = 0): int
 /* ============ الإعدادات ============ */
 function setting(string $k, $def = '')
 {
-    static $cache = null;
-    if ($cache === null) {
-        $cache = [];
-        foreach (rows('SELECT k, v FROM settings') as $r) $cache[$r['k']] = $r['v'];
+    if (!isset($GLOBALS['__settings'])) {
+        $GLOBALS['__settings'] = [];
+        foreach (rows('SELECT k, v FROM settings') as $r) $GLOBALS['__settings'][$r['k']] = $r['v'];
     }
-    return $cache[$k] ?? $def;
+    return $GLOBALS['__settings'][$k] ?? $def;
 }
 
 function set_setting(string $k, string $v): void
@@ -85,6 +84,7 @@ function set_setting(string $k, string $v): void
     } else {
         q('INSERT INTO settings (k, v) VALUES (?, ?)', [$k, $v]);
     }
+    if (isset($GLOBALS['__settings'])) $GLOBALS['__settings'][$k] = $v;
 }
 
 /* ============ الحماية من CSRF ============ */

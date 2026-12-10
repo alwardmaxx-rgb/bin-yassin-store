@@ -221,6 +221,57 @@ try:
         pg.goto(B + '/admin/index.php?p=invoice&id=' + str(o2id))
         ok('invoice page', 'فاتورة' in pg.content())
 
+        # الصفحات والسياسات
+        shop.goto(B + '/')
+        for t in ['من نحن', 'سياسة الاستبدال والاسترجاع', 'سياسة الخصوصية', 'الشروط والأحكام', 'سياسة التوصيل']:
+            ok('footer link: ' + t, shop.locator('footer a', has_text=t).count() == 1)
+        shop.locator('footer a', has_text='سياسة الاستبدال والاسترجاع').click()
+        shop.wait_for_load_state()
+        ok('returns page renders headings and list', shop.locator('.prose h2').count() >= 3 and shop.locator('.prose li').count() >= 3)
+        shop.screenshot(path=SHOTS + '/store-policy.png', full_page=True)
+        pg.goto(B + '/admin/index.php?p=pages')
+        ok('admin pages list', pg.locator('tbody tr').count() == 5)
+        aid = c.execute("select id from pages where slug='about'").fetchone()[0]
+        pg.goto(f'{B}/admin/index.php?p=page_edit&id={aid}')
+        pg.fill('#body', 'نص تجريبي <script>alert(1)</script>\n\n## عنوان\n- نقطة أولى')
+        pg.click('button:has-text("حفظ الصفحة")'); pg.wait_for_load_state()
+        shop.goto(B + '/index.php?p=page&s=about')
+        ok('page edit saved and escaped', 'نقطة أولى' in shop.content() and '<script>alert(1)' not in shop.content())
+        pg.goto(B + '/admin/index.php?p=page_edit')
+        pg.fill('#title', 'البيع بالجملة'); pg.fill('#slug', 'wholesale'); pg.fill('#body', 'تواصل معنا للأسعار.')
+        pg.click('button:has-text("حفظ الصفحة")'); pg.wait_for_load_state()
+        ok('new page created', c.execute("select count(*) from pages where slug='wholesale'").fetchone()[0] == 1)
+
+        # التنبيهات
+        pj = pg.request.get(B + '/admin/index.php?p=poll').json()
+        ok('poll endpoint returns new orders', pj['last'] > 0 and 'label' in pj, pj)
+        ok('poll requires login', br.new_context().request.get(B + '/admin/index.php?p=poll', max_redirects=0).status in (302, 303))
+        pg.goto(B + '/admin/index.php')
+        ok('bell button present', pg.locator('#bellBtn').count() == 1)
+        pg.click('#bellBtn')
+        ok('bell toggles on', 'مفعّل' in pg.inner_text('#bellBtn'))
+        pg.goto(B + '/admin/index.php?p=settings')
+        pg.click('button:has-text("رسالة تجريبية")'); pg.wait_for_load_state()
+        ok('telegram test fails gracefully without token', 'لم تصل الرسالة' in pg.content())
+
+        # محركات البحث
+        sm = br.new_context().request.get(B + '/sitemap.php')
+        import xml.dom.minidom
+        try:
+            xml.dom.minidom.parseString(sm.body()); valid = True
+        except Exception:
+            valid = False
+        ok('sitemap is valid XML with products and pages', valid and sm.text().count('p=product') >= 14 and 'p=page' in sm.text())
+        shop.goto(f'{B}/index.php?p=product&id={pid}')
+        ok('og:image is product image', 'uploads/products' in (shop.get_attribute('meta[property="og:image"]', 'content') or ''))
+        ok('og:title has product name', 'مقلاة' in (shop.get_attribute('meta[property="og:title"]', 'content') or ''))
+        import json as _j
+        ld = _j.loads(shop.inner_text('script[type="application/ld+json"]') if shop.locator('script[type="application/ld+json"]').count() else '{}')
+        ok('product structured data', ld.get('@type') == 'Product' and ld['offers']['priceCurrency'] == 'YER', ld.get('offers'))
+        ok('canonical link present', shop.locator('link[rel=canonical]').count() == 1)
+        rb = br.new_context().request.get(B + '/robots.txt')
+        ok('robots.txt served', rb.status == 200 and 'Sitemap:' in rb.text())
+
         # أمان: CSRF و صلاحيات
         r = br.new_context().request.post(B + '/index.php?p=cart', form={'act': 'add', 'product_id': str(pid)})
         ok('CSRF blocks forged POST', r.status == 419)

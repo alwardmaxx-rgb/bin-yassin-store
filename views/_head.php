@@ -5,7 +5,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e(($title ?? '') !== setting('store_name', 'بن ياسين') ? ($title ?? '') . ' | ' . setting('store_name', 'بن ياسين') : setting('store_name', 'بن ياسين') . ' | ' . setting('tagline', 'بيتك أسهل')) ?></title>
-<meta name="description" content="<?= e(setting('meta_description', 'متجر بن ياسين للأدوات المنزلية: أدوات المطبخ والتنظيف والتخزين والتقديم بأفضل الأسعار.')) ?>">
+<?php
+$md = $meta_desc ?? setting('meta_description', 'متجر بن ياسين للأدوات المنزلية: أدوات المطبخ والتنظيف والتخزين والتقديم بأفضل الأسعار.');
+$canon = site_url(preg_replace('#^' . preg_quote(base(), '#') . '#', '', strtok($_SERVER['REQUEST_URI'] ?? '/', '#')) ?: '/');
+$canon = preg_replace('/([?&])(cur|page|sort)=[^&]*&?/', '$1', $canon); $canon = rtrim($canon, '?&');
+$ogi = $og_image ?? abs_url(asset('assets/img/og.jpg'));
+$ogt = ($title ?? '') !== '' && ($title ?? '') !== setting('store_name', 'بن ياسين') ? $title . ' | ' . setting('store_name', 'بن ياسين') : setting('store_name', 'بن ياسين') . ' | ' . setting('tagline', 'بيتك أسهل');
+?>
+<meta name="description" content="<?= e($md) ?>">
+<link rel="canonical" href="<?= e($canon) ?>">
+<meta property="og:type" content="<?= isset($p) && !empty($og_image) ? 'product' : 'website' ?>">
+<meta property="og:site_name" content="<?= e(setting('store_name', 'بن ياسين')) ?>">
+<meta property="og:locale" content="ar_YE">
+<meta property="og:title" content="<?= e($ogt) ?>">
+<meta property="og:description" content="<?= e($md) ?>">
+<meta property="og:url" content="<?= e($canon) ?>">
+<meta property="og:image" content="<?= e($ogi) ?>">
+<meta name="twitter:card" content="summary_large_image">
+<?php if (!empty($jsonld)): ?><script type="application/ld+json"><?= json_encode($jsonld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script><?php endif; ?>
 <meta name="theme-color" content="#001745">
 <link rel="icon" href="<?= asset('assets/img/favicon.png') ?>">
 <link rel="preload" href="<?= base() ?>/assets/fonts/Cairo-Bold.ttf" as="font" type="font/ttf" crossorigin>

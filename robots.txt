@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /install.php
+Disallow: /index.php?p=cart
+Disallow: /index.php?p=checkout
+Disallow: /index.php?p=account
+Disallow: /index.php?p=order
+
+Sitemap: https://binyasin.store/sitemap.php

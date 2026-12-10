@@ -7,6 +7,7 @@ $t = function ($k, $l, $d = '', $h = '') use ($s) { echo '<div class="f"><label 
   <div>
     <div class="card"><h2>المتجر</h2>
       <div class="g2"><?php $t('store_name', 'اسم المتجر', 'بن ياسين'); $t('tagline', 'الشعار النصي', 'بيتك أسهل'); ?></div>
+      <?php $t('site_url', 'رابط الموقع الكامل', '', 'مثل https://binyasin.store، يُستخدم في خريطة الموقع وروابط المشاركة. اتركه فارغاً ليُكتشف تلقائياً.'); ?>
       <?php $t('meta_description', 'وصف المتجر لمحركات البحث', 'متجر بن ياسين للأدوات المنزلية: أدوات المطبخ والتنظيف والتخزين والتقديم بأفضل الأسعار.'); $t('topbar_text', 'نص الشريط العلوي', 'توصيل لجميع المحافظات | الدفع عند الاستلام'); ?>
     </div>
     <div class="card"><h2>الواجهة الرئيسية</h2>
@@ -29,6 +30,12 @@ $t = function ($k, $l, $d = '', $h = '') use ($s) { echo '<div class="f"><label 
     </div>
     <div class="card"><h2>أرقام التواصل</h2>
       <?php $t('whatsapp', 'رقم الواتساب بالصيغة الدولية', '967785566941', 'بدون + أو أصفار في البداية. تصل إليه طلبات الواتساب.'); $t('phone_main', 'الرقم العام', '785566940'); $t('phone_orders', 'الطلبات', '785566941'); $t('phone_service', 'خدمة العملاء', '785566942'); $t('phone_complaints', 'الشكاوى', '785566943'); $t('phone_payments', 'الدفع والفواتير', '785566944'); $t('phone_returns', 'المرتجعات', '785566945'); ?>
+    </div>
+    <div class="card" id="tg"><h2>تنبيهات الطلبات على تيليجرام</h2>
+      <label class="chk"><input type="checkbox" name="tg_notify" value="1" <?= setting('tg_notify', '1') === '1' ? 'checked' : '' ?>> أرسل رسالة مع كل طلب جديد</label>
+      <?php $t('tg_token', 'رمز البوت (Bot Token)', '', 'من @BotFather في تيليجرام: أرسل /newbot واتبع الخطوات، ثم انسخ الرمز هنا.'); $t('tg_chat_id', 'رقم المحادثة (Chat ID)', '', 'أرسل أي رسالة لبوتك، ثم أرسل رسالة لـ @userinfobot ليعطيك رقمك. لمجموعة: أضف البوت للمجموعة.'); ?>
+      <button class="btn btn-g btn-s" name="act" value="tg_test" formnovalidate>احفظ ثم أرسل رسالة تجريبية</button>
+      <div class="hint">احفظ الإعدادات أولاً، ثم اضغط زر الرسالة التجريبية.</div>
     </div>
     <div class="card"><h2>الفوتر</h2>
       <div class="f"><label for="footer_about">نبذة عن المتجر</label><textarea id="footer_about" name="footer_about" style="min-height:80px"><?= $s('footer_about', 'متجر بن ياسين للأدوات المنزلية. كل ما يحتاجه بيتك من أدوات المطبخ والتنظيف والتخزين بجودة عالية وأسعار مناسبة.') ?></textarea></div>

@@ -20,6 +20,7 @@ switch ($page) {
     case 'home':
         render('home', [
             'title'    => setting('store_name', 'بن ياسين'),
+            'jsonld'   => ['@context' => 'https://schema.org', '@type' => 'Store', 'name' => setting('store_name', 'بن ياسين'), 'url' => site_url('/'), 'telephone' => setting('phone_main', '785566940'), 'logo' => abs_url(asset('assets/img/logo-light.png')), 'currenciesAccepted' => 'YER, SAR', 'paymentAccepted' => 'Cash, Bank transfer'],
             'cats'     => categories(),
             'featured' => list_products(['featured' => 1], 8),
             'sale'     => list_products(['sale' => 1], 8),
@@ -54,7 +55,7 @@ switch ($page) {
             'cat'     => $p['category_id'] ? row('SELECT * FROM categories WHERE id = ?', [$p['category_id']]) : null,
             'related' => array_values(array_filter(list_products(['category' => $p['category_id']], 5), fn($r) => $r['id'] != $p['id'])),
             'avail'   => available_qty($p, []),
-        ]);
+        ] + product_seo($p));
         break;
 
     /* ---------- السلة ---------- */
@@ -122,6 +123,7 @@ switch ($page) {
                 else {
                     cart_clear();
                     $_SESSION['my_orders'][] = $oid;
+                    notify_new_order($oid);
                     if ($c && (!$c['address'] || !$c['zone_id'])) update('customers', ['address' => $old['address'], 'zone_id' => $s['zone']['id']], (int)$c['id']);
                     $o = row('SELECT number FROM orders WHERE id = ?', [$oid]);
                     redirect(url('order', ['n' => $o['number'], 'new' => 1]));
@@ -222,6 +224,12 @@ switch ($page) {
         }
         render('account', ['title' => 'حسابي', 'c' => $c, 'zones' => zones(),
             'orders' => rows('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC', [$c['id']])]);
+        break;
+
+    case 'page':
+        $pgx = row('SELECT * FROM pages WHERE slug = ? AND active = 1', [(string)input('s')]);
+        if (!$pgx) { http_response_code(404); render('404', ['title' => 'الصفحة غير موجودة']); break; }
+        render('page', ['title' => $pgx['title'], 'page' => $pgx, 'meta_desc' => mb_substr(preg_replace('/\s+/u', ' ', strip_tags(str_replace('## ', '', (string)$pgx['body']))), 0, 160)]);
         break;
 
     case 'contact':

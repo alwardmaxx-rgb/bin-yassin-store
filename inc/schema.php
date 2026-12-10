@@ -28,6 +28,7 @@ function ensure_schema(): void
             total INT DEFAULT 0, coupon_code VARCHAR(50) NULL, currency VARCHAR(5) DEFAULT 'YER', rate DECIMAL(12,4) DEFAULT 1,
             created_at VARCHAR(19), updated_at VARCHAR(19))",
         "order_items (id $pk, order_id INT NOT NULL, product_id INT NULL, name $str NOT NULL, options TEXT, option_ids VARCHAR(190) NULL, price INT NOT NULL, qty INT NOT NULL, line_total INT NOT NULL)",
+        "pages (id $pk, slug $str NOT NULL UNIQUE, title $str NOT NULL, body TEXT, sort INT DEFAULT 0, active INT DEFAULT 1, updated_at VARCHAR(19))",
         "order_log (id $pk, order_id INT NOT NULL, status VARCHAR(20), note TEXT, admin_id INT NULL, created_at VARCHAR(19))",
     ];
     foreach ($tables as $t) {

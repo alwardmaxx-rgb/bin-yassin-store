@@ -3,9 +3,9 @@ $cur_p = $_GET['p'] ?? 'dashboard';
 $nNew = (int)val("SELECT COUNT(*) FROM orders WHERE status = 'new'");
 $nav = [
   ['dashboard', 'لوحة المعلومات', '◧'], ['orders', 'الطلبات', '🧾'], ['products', 'المنتجات', '📦'], ['categories', 'الأقسام', '🗂'],
-  ['coupons', 'الكوبونات والعروض', '🏷'], ['zones', 'مناطق التوصيل', '🚚'], ['customers', 'العملاء', '👥'], ['reports', 'التقارير', '📈'],
+  ['coupons', 'الكوبونات والعروض', '🏷'], ['zones', 'مناطق التوصيل', '🚚'], ['customers', 'العملاء', '👥'], ['reports', 'التقارير', '📈'], ['pages', 'صفحات المتجر', '📄'],
 ];
-$active = fn($k) => $cur_p === $k || ($k === 'products' && $cur_p === 'product') || ($k === 'orders' && $cur_p === 'order');
+$active = fn($k) => $cur_p === $k || ($k === 'products' && $cur_p === 'product') || ($k === 'orders' && $cur_p === 'order') || ($k === 'pages' && $cur_p === 'page_edit');
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -16,13 +16,13 @@ $active = fn($k) => $cur_p === $k || ($k === 'products' && $cur_p === 'product')
 <link rel="icon" href="<?= asset('assets/img/favicon.png') ?>">
 <link rel="stylesheet" href="<?= asset('assets/css/admin.css') ?>">
 </head>
-<body>
+<body data-poll="<?= e(aurl('poll')) ?>">
 <div class="app">
 <aside class="sb" id="sb">
   <div class="brand"><img src="<?= asset('assets/img/logo-dark.png') ?>" alt=""><div><b><?= e(setting('store_name', 'بن ياسين')) ?></b><small>لوحة التحكم</small></div></div>
   <nav>
     <?php foreach ($nav as [$k, $l, $i]): ?>
-    <a href="<?= aurl($k) ?>" class="<?= $active($k) ? 'on' : '' ?>"><span aria-hidden="true"><?= $i ?></span><?= e($l) ?><?php if ($k === 'orders' && $nNew): ?><span class="c"><?= $nNew ?></span><?php endif; ?></a>
+    <a href="<?= aurl($k) ?>" class="<?= $active($k) ? 'on' : '' ?>"><span aria-hidden="true"><?= $i ?></span><?= e($l) ?><?php if ($k === 'orders'): ?><span class="c" data-new-count <?= $nNew ? '' : 'hidden' ?>><?= $nNew ?></span><?php endif; ?></a>
     <?php endforeach; ?>
     <div class="sec">الإدارة</div>
     <a href="<?= aurl('settings') ?>" class="<?= $active('settings') ? 'on' : '' ?>"><span aria-hidden="true">⚙</span>الإعدادات</a>
@@ -34,6 +34,6 @@ $active = fn($k) => $cur_p === $k || ($k === 'products' && $cur_p === 'product')
 <main class="main">
   <div class="top">
     <h1><?= e($title ?? '') ?></h1>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><?= $actions ?? '' ?><button class="btn btn-g mtoggle" type="button" onclick="document.getElementById('sb').classList.toggle('open')" aria-label="القائمة">☰</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-g" id="bellBtn">🔕 فعّل تنبيه الطلبات</button><?= $actions ?? '' ?><button class="btn btn-g mtoggle" type="button" onclick="document.getElementById('sb').classList.toggle('open')" aria-label="القائمة">☰</button></div>
   </div>
   <?= flashes() ?>

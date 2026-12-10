@@ -16,6 +16,7 @@
       <a href="<?= url('track') ?>">تتبع طلبك</a>
       <a href="<?= url('account') ?>">حسابي</a>
       <a href="<?= url('contact') ?>">تواصل معنا</a>
+      <?php foreach (footer_pages() as $fp): ?><a href="<?= url('page', ['s' => $fp['slug']]) ?>"><?= e($fp['title']) ?></a><?php endforeach; ?>
     </div>
     <div>
       <h4>تواصل معنا</h4>

@@ -30,5 +30,9 @@ require ROOT . '/inc/schema.php';
 require ROOT . '/inc/catalog.php';
 require ROOT . '/inc/cart.php';
 require ROOT . '/inc/orders.php';
+require ROOT . '/inc/pages.php';
+require ROOT . '/inc/notify.php';
+require ROOT . '/inc/seo.php';
 
 ensure_schema();
+ensure_default_pages();

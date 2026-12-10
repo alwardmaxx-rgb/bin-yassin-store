@@ -264,3 +264,12 @@ table.t th{color:var(--mut);font-size:13.5px}
   .trust{grid-template-columns:1fr}
 }
 @media (max-width:480px){.ftr .wrap{grid-template-columns:1fr}.perks .wrap{grid-template-columns:1fr}}
+
+/* صفحات المحتوى */
+.prose{max-width:780px;padding-block:14px 50px;line-height:1.95;font-size:16.5px;color:#25304f}
+.prose h1{font-size:clamp(26px,3vw,36px);color:var(--n);margin:6px 0 14px;font-weight:900;line-height:1.25}
+.prose h2{font-size:20px;color:var(--n);margin:26px 0 8px;font-weight:900;display:flex;align-items:center;gap:10px}
+.prose h2::before{content:"";width:16px;height:6px;background:var(--o);transform:skewX(-25deg);flex:none}
+.prose ul{padding-right:22px;margin:6px 0}
+.prose li{margin:4px 0}
+.prose li::marker{color:var(--o)}
