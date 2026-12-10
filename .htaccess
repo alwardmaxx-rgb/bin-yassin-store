@@ -1,7 +1,7 @@
 # متجر بن ياسين: إعدادات أباتشي
 Options -Indexes
 DirectoryIndex index.php
-<FilesMatch "^(config\.php|.*\.sqlite.*|.*\.md)$">
+<FilesMatch "^(config(\.local)?\.php|.*\.sqlite.*|.*\.md)$">
   Require all denied
 </FilesMatch>
 <IfModule mod_headers.c>

@@ -1,0 +1,46 @@
+name: نشر المتجر على الاستضافة
+
+# يعمل تلقائياً بعد نجاح الاختبارات على الفرع main، ويرفع الملفات المتغيرة فقط عبر FTP.
+# لا يعمل إلا بعد إضافة الأسرار FTP_SERVER و FTP_USERNAME و FTP_PASSWORD في إعدادات المستودع.
+on:
+  workflow_run:
+    workflows: ["اختبار المتجر"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      HAS_FTP: ${{ secrets.FTP_SERVER != '' }}
+    steps:
+      - name: التحقق من بيانات الاستضافة
+        if: env.HAS_FTP != 'true'
+        run: echo "::notice::لم تُضف بيانات FTP بعد، فتم تخطي النشر. راجع README قسم «ربط الدومين والنشر التلقائي»."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_FTP == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: رفع الملفات إلى الاستضافة
+        if: env.HAS_FTP == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_DIR || './public_html/' }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            .devcontainer/**
+            tests/**
+            README.md
+            config.local.php
+            data/*.sqlite*
+            uploads/products/*/**
+            uploads/receipts/*/**

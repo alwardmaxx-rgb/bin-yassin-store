@@ -5,4 +5,5 @@ uploads/receipts/*/
 !uploads/products/index.html
 tests/shots/
 *.log
+config.local.php
 .DS_Store
