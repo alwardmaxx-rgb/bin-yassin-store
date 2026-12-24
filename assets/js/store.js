@@ -5,11 +5,90 @@
     ? (yer / rate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.س'
     : Math.round(yer).toLocaleString('en-US') + ' ر.ي';
 
-  // معرض الصور
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // معرض الصور: تلاشٍ قصير مع تغبيش خفيف بدل القفز المفاجئ
+  const main = $('#mainImg');
   $$('.thumbs button').forEach(b => b.addEventListener('click', () => {
-    $('#mainImg').src = b.dataset.src;
     $$('.thumbs button').forEach(x => x.classList.toggle('on', x === b));
+    if (!main || main.getAttribute('src') === b.dataset.src) return;
+    main.classList.add('swap');
+    setTimeout(() => {
+      const show = () => main.classList.remove('swap');
+      main.addEventListener('load', show, { once: true });
+      main.addEventListener('error', show, { once: true });
+      main.src = b.dataset.src;
+      if (main.complete) show();
+    }, reduce.matches ? 0 : 120);
   }));
+
+  // تبديل الوضع الفاتح والداكن
+  const root = document.documentElement;
+  const darkMq = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => (root.dataset.theme || (darkMq.matches ? 'dark' : 'light')) === 'dark';
+  const syncTheme = () => {
+    const d = isDark();
+    const m = $('meta[name=theme-color]');
+    if (m) m.content = d ? '#050c22' : '#001745';
+    const tb = $('#themeT');
+    if (tb) tb.setAttribute('aria-pressed', String(d));
+    window.dispatchEvent(new CustomEvent('by:theme', { detail: { dark: d } }));
+  };
+  $('#themeT')?.addEventListener('click', () => {
+    const next = isDark() ? 'light' : 'dark';
+    root.setAttribute('data-theme-switching', '');
+    root.dataset.theme = next;
+    try { localStorage.setItem('by-theme', next); } catch (e) {}
+    void document.body.offsetHeight;
+    requestAnimationFrame(() => root.removeAttribute('data-theme-switching'));
+    syncTheme();
+  });
+  darkMq.addEventListener?.('change', () => { if (!root.dataset.theme) syncTheme(); });
+  syncTheme();
+
+  // الإضافة للسلة بدون إعادة تحميل: التأكيد يظهر على الزر نفسه
+  const live = document.createElement('div');
+  live.className = 'sr'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite');
+  document.body.appendChild(live);
+  const bump = n => {
+    $$('[data-cart-count]').forEach(b => {
+      b.textContent = n; b.hidden = !n;
+      b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+    });
+  };
+  $$('form[action*="p=cart"]').forEach(f => {
+    if (!f.querySelector('input[name=act][value=add]')) return;
+    const btn = f.querySelector('button:not([name=buy])');
+    if (!btn) return;
+    btn.classList.add('swap');
+    btn.innerHTML = '<span class="lbl-a">' + btn.innerHTML + '</span><span class="lbl-b" aria-hidden="true"></span>';
+    const lb = btn.querySelector('.lbl-b');
+    let timer;
+    f.addEventListener('submit', async e => {
+      if (e.submitter && e.submitter.name === 'buy') return;
+      if (f.dataset.fallback) return;
+      e.preventDefault();
+      clearTimeout(timer);
+      btn.dataset.state = 'busy'; lb.textContent = '…';
+      try {
+        const r = await fetch(f.action, { method: 'POST', body: new FormData(f), credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' } });
+        const j = await r.json();
+        if (j.ok) {
+          btn.dataset.state = 'done'; lb.textContent = 'أُضيف ✓';
+          bump(j.count);
+          live.textContent = j.msg + '. عدد القطع في السلة: ' + j.count;
+        } else {
+          btn.dataset.state = 'err'; lb.textContent = j.msg.length <= 22 ? j.msg : 'تعذّرت الإضافة';
+          live.textContent = j.msg;
+        }
+        timer = setTimeout(() => { delete btn.dataset.state; }, j.ok ? 1400 : 2200);
+      } catch (err) {
+        delete btn.dataset.state;
+        f.dataset.fallback = '1';
+        f.requestSubmit ? f.requestSubmit(btn) : f.submit();
+      }
+    });
+  });
 
   // أزرار الكمية
   $$('.qty').forEach(q => {

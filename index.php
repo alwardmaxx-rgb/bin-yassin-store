@@ -68,6 +68,15 @@ switch ($page) {
             $act = input('act');
             if ($act === 'add') {
                 $err = cart_add(int_in('product_id'), (array)($_POST['opt'] ?? []), max(1, int_in('qty', 1)));
+                // طلب من الصفحة بدون إعادة تحميل: نرد بـ JSON ليتأكد العميل على الزر نفسه
+                if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch' && input('buy') !== '1') {
+                    $warn = array_values(array_map(fn($f) => $f[1], array_filter($_SESSION['flash'] ?? [], fn($f) => $f[0] === 'warn')));
+                    unset($_SESSION['flash']);
+                    header('Content-Type: application/json; charset=utf-8');
+                    header('Cache-Control: no-store');
+                    echo json_encode(['ok' => !$err, 'msg' => $err ?: ($warn[0] ?? 'أُضيف للسلة'), 'count' => cart_count()], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
                 if ($err) {
                     flash($err, 'err');
                     redirect($_SERVER['HTTP_REFERER'] ?? url());

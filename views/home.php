@@ -9,7 +9,7 @@
         <a class="btn btn-ghost" href="<?= url('shop', ['sale' => 1]) ?>">شوف العروض</a>
       </div>
     </div>
-    <div class="hero-art" aria-hidden="true"><span class="disc"></span><span class="slash"></span><span class="slash2"></span><img src="<?= asset('assets/img/logo-dark.png') ?>" alt=""></div>
+    <div class="hero-art" aria-hidden="true"><span class="disc"></span><span class="slash"></span><span class="slash2"></span><img src="<?= asset('assets/img/logo-dark.png') ?>" alt=""><div class="stage" data-three="<?= e(asset('assets/vendor/three.module.min.js')) ?>"></div></div>
   </div>
 </section>
 <div class="perks"><div class="wrap">
@@ -59,4 +59,5 @@
   <div class="grid"><?php foreach ($list as $p) require __DIR__ . '/_card.php'; ?></div>
   <?php else: ?><div class="empty"><b>لا توجد منتجات بعد</b>أضف منتجاتك من لوحة التحكم.</div><?php endif; ?>
 </div></section>
+<script type="module" src="<?= asset('assets/js/hero3d.js') ?>"></script>
 <?php require __DIR__ . '/_foot.php'; ?>

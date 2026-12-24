@@ -61,8 +61,9 @@ try:
         ok('option updates price', '11,500' in price_txt, price_txt)
         shop.fill('#qty', '2')
         shop.click('button:has-text("أضف للسلة")')
-        shop.wait_for_load_state()
-        ok('added to cart', 'تمت الإضافة' in shop.content())
+        # التأكيد يظهر على الزر نفسه بدون إعادة تحميل، ويقفز عداد السلة
+        shop.wait_for_selector('#addForm button[data-state=done]', timeout=5000)
+        ok('added to cart (in place)', 'أُضيف' in shop.inner_text('#addForm button[data-state=done]') and shop.inner_text('.cartbtn .badge').strip() == '2')
 
         # منتج بسيط من البطاقة
         shop.goto(B + '/index.php?p=shop&c=' + str(c.execute("select id from categories where name='التنظيف'").fetchone()[0]))

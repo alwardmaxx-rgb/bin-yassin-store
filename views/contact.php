@@ -3,7 +3,7 @@
   <div class="bar"><h1>تواصل معنا</h1></div>
   <div class="grid">
     <?php foreach ($nums as $k => [$lbl, $def]): $n = setting($k, $def); ?>
-    <div class="panel"><div class="hint" style="margin:0"><?= e($lbl) ?></div><div class="num" style="font-size:24px;font-weight:900;color:var(--n)"><?= e($n) ?></div></div>
+    <div class="panel"><div class="hint" style="margin:0"><?= e($lbl) ?></div><div class="num" style="font-size:24px;font-weight:900;color:var(--head)"><?= e($n) ?></div></div>
     <?php endforeach; ?>
   </div>
   <div class="flash flash-warn" style="margin-top:18px"><?= e(setting('security_note', 'لا نطلب أبداً بيانات البطاقة أو رمز التحقق عبر الهاتف أو الواتساب.')) ?></div>
