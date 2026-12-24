@@ -27,6 +27,8 @@ $ogt = ($title ?? '') !== '' && ($title ?? '') !== setting('store_name', 'بن �
 <?php if ($px): ?><script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','<?= e($px) ?>');fbq('track','PageView');</script><?php endif; ?>
 <?php if (!empty($jsonld)): ?><script type="application/ld+json"><?= json_encode($jsonld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script><?php endif; ?>
 <meta name="theme-color" content="#001745">
+<meta name="color-scheme" content="light dark">
+<script>/* يطبّق الوضع المحفوظ قبل رسم الصفحة لتجنب الوميض */try{var t=localStorage.getItem('by-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="icon" href="<?= asset('assets/img/favicon.png') ?>">
 <link rel="manifest" href="<?= base() ?>/manifest.webmanifest">
 <link rel="apple-touch-icon" href="<?= base() ?>/assets/img/apple-touch-icon.png">
@@ -40,13 +42,16 @@ $ogt = ($title ?? '') !== '' && ($title ?? '') !== setting('store_name', 'بن �
 <div class="topbar"><div class="wrap">
   <span class="hide-m"><?= e(setting('topbar_text', 'توصيل لجميع المحافظات | الدفع عند الاستلام')) ?></span>
   <span>للطلب واتساب: <b class="num"><?= e(setting('phone_orders', '785566941')) ?></b></span>
+  <span class="tools">
+  <button type="button" class="theme-t" id="themeT" aria-label="تبديل الوضع الفاتح والداكن" title="الوضع الفاتح / الداكن"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
   <span class="cur" aria-label="العملة">
     <a href="?<?= e(http_build_query(['cur' => 'YER'])) ?>" class="<?= $cur === 'YER' ? 'on' : '' ?>">ر.ي</a>
     <a href="?<?= e(http_build_query(['cur' => 'SAR'])) ?>" class="<?= $cur === 'SAR' ? 'on' : '' ?>">ر.س</a>
   </span>
+  </span>
 </div></div>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="<?= url() ?>" aria-label="<?= e(setting('store_name', 'بن ياسين')) ?>"><img src="<?= asset('assets/img/logo-light.png') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="120" height="52"></a>
+  <a class="logo" href="<?= url() ?>" aria-label="<?= e(setting('store_name', 'بن ياسين')) ?>"><img class="lg-l" src="<?= asset('assets/img/logo-light.png') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="120" height="52"><img class="lg-d" src="<?= asset('assets/img/logo-dark.png') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="120" height="52"></a>
   <form class="search" action="<?= base() ?>/index.php" role="search">
     <input type="hidden" name="p" value="shop">
     <label class="sr" for="q">ابحث</label>
