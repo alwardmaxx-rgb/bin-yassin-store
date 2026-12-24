@@ -351,3 +351,27 @@ table.t th{color:var(--mut);font-size:13.5px}
   #mainImg{transition:opacity 150ms ease}#mainImg.swap{filter:none}
   .hero-art .stage{transition:opacity 200ms ease}
 }
+
+/* ============ شريط التنقل السفلي في الجوال ============ */
+.tabbar{display:none}
+@media (max-width:720px){
+  .tabbar{position:fixed;inset:auto 0 0 0;z-index:40;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);
+    border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,23,69,.08)}
+  .tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:14px;color:var(--mut);font-size:11.5px;font-weight:700;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color 200ms ease}
+  .tabbar .ti{position:relative;display:grid;place-items:center;width:46px;height:30px;border-radius:16px;transition:background-color 200ms ease,transform 120ms var(--ease-press)}
+  .tabbar svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar a.on{color:var(--o)}
+  .tabbar a.on .ti{background:var(--os)}
+  .tabbar a.on svg{stroke-width:2.3}
+  .tabbar a:active .ti{transform:scale(.9);transition-duration:0ms}
+  .tabbar .badge.tb{position:absolute;top:-4px;left:2px;min-width:19px;height:19px;font-size:11px;padding:0 5px;background:var(--o);color:#fff;border:2px solid var(--surface)}
+  .tabbar .badge.tb[hidden]{display:none}
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  .wa-float{bottom:calc(80px + env(safe-area-inset-bottom));left:14px;width:52px;height:52px}
+  .wa-float svg{width:27px;height:27px}
+  /* الحساب والسلة صارا في الشريط السفلي، فنخفيهما من الهيدر */
+  .hdr .hacts{display:none}
+  .hdr .wrap{justify-content:space-between}
+}
+@media (max-width:720px) and (prefers-reduced-motion:reduce){.tabbar a:active .ti{transform:none}}

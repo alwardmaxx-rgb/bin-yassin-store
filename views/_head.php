@@ -3,7 +3,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= e(($title ?? '') !== setting('store_name', 'بن ياسين') ? ($title ?? '') . ' | ' . setting('store_name', 'بن ياسين') : setting('store_name', 'بن ياسين') . ' | ' . setting('tagline', 'بيتك أسهل')) ?></title>
 <?php
 $md = $meta_desc ?? setting('meta_description', 'متجر بن ياسين للأدوات المنزلية: أدوات المطبخ والتنظيف والتخزين والتقديم بأفضل الأسعار.');
@@ -60,7 +60,7 @@ $ogt = ($title ?? '') !== '' && ($title ?? '') !== setting('store_name', 'بن �
   </form>
   <nav class="hacts" aria-label="الحساب والسلة">
     <a class="hbtn" href="<?= url($cu ? 'account' : 'login') ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="lbl"><?= $cu ? e(mb_strimwidth($cu['name'], 0, 14, '…')) : 'دخول' ?></span></a>
-    <a class="hbtn cartbtn" href="<?= url('cart') ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17" cy="20.5" r="1.3"/></svg><span class="lbl">السلة</span><span class="badge"><?= $cc ?></span></a>
+    <a class="hbtn cartbtn" href="<?= url('cart') ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17" cy="20.5" r="1.3"/></svg><span class="lbl">السلة</span><span class="badge" data-cart-count><?= $cc ?></span></a>
   </nav>
 </div></header>
 <nav class="nav" aria-label="الأقسام"><div class="wrap">

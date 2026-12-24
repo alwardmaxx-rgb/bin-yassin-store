@@ -50,11 +50,11 @@
   const live = document.createElement('div');
   live.className = 'sr'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite');
   document.body.appendChild(live);
-  const badge = $('.cartbtn .badge');
   const bump = n => {
-    if (!badge) return;
-    badge.textContent = n;
-    badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump');
+    $$('[data-cart-count]').forEach(b => {
+      b.textContent = n; b.hidden = !n;
+      b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+    });
   };
   $$('form[action*="p=cart"]').forEach(f => {
     if (!f.querySelector('input[name=act][value=add]')) return;
