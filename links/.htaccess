@@ -1,4 +1,4 @@
-# صفحة الروابط: binyasin.store/links
+# صفحة الروابط: binyasinhome.com/links
 DirectoryIndex index.html
 <IfModule mod_headers.c>
   Header set Cache-Control "public, max-age=3600"

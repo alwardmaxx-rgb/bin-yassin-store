@@ -6,4 +6,4 @@ Disallow: /index.php?p=checkout
 Disallow: /index.php?p=account
 Disallow: /index.php?p=order
 
-Sitemap: https://binyasin.store/sitemap.php
+Sitemap: https://binyasinhome.com/sitemap.php

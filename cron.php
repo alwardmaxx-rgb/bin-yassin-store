@@ -1,7 +1,7 @@
 <?php
 /*
  * المهام التلقائية: تُشغّل كل 30 دقيقة من Cron Jobs في cPanel:
- *   wget -q -O /dev/null "https://binyasin.store/cron.php?key=المفتاح"
+ *   wget -q -O /dev/null "https://binyasinhome.com/cron.php?key=المفتاح"
  * المفتاح في لوحة التحكم ← الربط والرسائل.
  */
 require __DIR__ . '/inc/bootstrap.php';
