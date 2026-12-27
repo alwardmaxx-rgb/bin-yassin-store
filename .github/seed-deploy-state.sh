@@ -6,7 +6,7 @@ url="ftp://$DEPLOY_SERVER/${DEPLOY_DIR#./}.ftp-deploy-sync-state.json"
 esc() { local v="${1//\\/\\\\}"; printf '%s' "${v//\"/\\\"}"; }
 ftp() {
   printf 'user = "%s:%s"\n' "$(esc "$FTP_USER")" "$(esc "$FTP_PASS")" |
-    curl -sS -k --ssl-reqd --connect-timeout 20 --max-time 60 --retry 2 -K - "$@" "$url"
+    curl -sS -k --ssl-reqd --connect-timeout 20 --max-time 60 --retry 3 --retry-connrefused -K - "$@" "$url"
 }
 
 rc=0; ftp -I >/dev/null || rc=$?
