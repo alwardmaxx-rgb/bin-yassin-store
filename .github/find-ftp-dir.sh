@@ -5,7 +5,7 @@ server="${SERVER#ftp://}"; server="${server%/}"
 
 try() { # المسار
   printf 'user = "%s:%s"\n' "$(esc "$FTP_USER")" "$(esc "$FTP_PASS")" |
-    curl -sS -k --ssl-reqd --connect-timeout 20 --max-time 60 -K - -I "ftp://$server/${1#./}cron.php" >/dev/null
+    curl -sS -k --ssl-reqd --connect-timeout 20 --max-time 60 --retry 3 --retry-connrefused -K - -I "ftp://$server/${1#./}cron.php" >/dev/null
 }
 esc() { local v="${1//\\/\\\\}"; printf '%s' "${v//\"/\\\"}"; }
 
