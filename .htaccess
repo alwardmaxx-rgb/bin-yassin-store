@@ -23,7 +23,7 @@ AddType application/manifest+json .webmanifest
     Header set Cache-Control "no-cache"
   </IfModule>
 </Files>
-<FilesMatch "^(cron|api)\.php$">
+<FilesMatch "^(cron|api|app-api)\.php$">
   <IfModule mod_headers.c>
     Header set X-Robots-Tag "noindex"
   </IfModule>

@@ -69,6 +69,7 @@ jobs:
             .github/**
             .devcontainer/**
             tests/**
+            app/**
             README.md
             install.php
             config.local.php

@@ -9,7 +9,8 @@ ini_set('display_errors', $GLOBALS['CFG']['debug'] ? '1' : '0');
 date_default_timezone_set('Asia/Aden');
 mb_internal_encoding('UTF-8');
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
+// واجهة التطبيق (app-api.php) بلا جلسات
+if (!defined('NO_SESSION') && session_status() !== PHP_SESSION_ACTIVE) {
     session_name('by_session');
     session_set_cookie_params([
         'httponly' => true,
@@ -36,6 +37,7 @@ require ROOT . '/inc/seo.php';
 require ROOT . '/inc/stock.php';
 require ROOT . '/inc/messaging.php';
 require ROOT . '/inc/growth.php';
+require ROOT . '/inc/app.php';
 
 ensure_schema();
 ensure_default_pages();

@@ -20,7 +20,7 @@ $m = fn($v) => money((int)$v, 'YER');
       <div class="g2">
         <div><label>الاسم</label><?= e($o['name']) ?><?= $cust ? ' <span class="pill">عميل مسجل</span>' : '' ?></div>
         <div><label>الجوال</label><span class="num"><?= e($o['phone']) ?></span></div>
-        <div><label><?= $o['delivery_type'] === 'pickup' ? 'الاستلام' : 'المنطقة' ?></label><?= $o['delivery_type'] === 'pickup' ? 'من الفرع: ' . e($branch['name'] ?? '—') : e($o['zone_name']) ?><?= $o['source'] === 'pos' ? ' <span class="pill">نقطة البيع</span>' : '' ?></div>
+        <div><label><?= $o['delivery_type'] === 'pickup' ? 'الاستلام' : 'المنطقة' ?></label><?= $o['delivery_type'] === 'pickup' ? 'من الفرع: ' . e($branch['name'] ?? '—') : e($o['zone_name']) ?><?= $o['source'] === 'pos' ? ' <span class="pill">نقطة البيع</span>' : ($o['source'] === 'app' ? ' <span class="pill">من التطبيق</span>' : '') ?></div>
         <div><label>العنوان</label><?= e($o['address']) ?></div>
       </div>
       <?php if ($o['notes']): ?><div style="margin-top:10px"><label>ملاحظات العميل</label><?= nl2br(e($o['notes'])) ?></div><?php endif; ?>

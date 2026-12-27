@@ -46,7 +46,7 @@
       <?php foreach ($coupons as $b): ?><tr><td><b class="num"><?= e($b['coupon_code']) ?></b><?php if ($b['influencer']): ?><div class="hint"><?= e($b['influencer']) ?></div><?php endif; ?></td><td><?= (int)$b['n'] ?></td><td><?= money((int)$b['d'], 'YER') ?></td><td class="n"><?= $b['commission'] ? '<b>' . money(intdiv((int)$b['net'] * (int)$b['commission'], 100), 'YER') . '</b><div class="hint">' . (int)$b['commission'] . '% من ' . money((int)$b['net'], 'YER') . '</div>' : '—' ?></td></tr><?php endforeach; ?>
       <?php if (!$coupons): ?><tr><td colspan="4" class="empty">—</td></tr><?php endif; ?></tbody></table></div>
     <div class="card"><h2>المتجر الإلكتروني ونقطة البيع</h2><table><tbody>
-      <?php foreach ($bySource as $b): ?><tr><td><?= $b['source'] === 'pos' ? 'نقطة البيع (المحل)' : 'المتجر الإلكتروني' ?></td><td><?= (int)$b['n'] ?> طلب</td><td class="n"><?= money((int)$b['s'], 'YER') ?></td></tr><?php endforeach; ?>
+      <?php foreach ($bySource as $b): ?><tr><td><?= ['pos' => 'نقطة البيع (المحل)', 'app' => 'تطبيق الجوال'][$b['source']] ?? 'المتجر الإلكتروني' ?></td><td><?= (int)$b['n'] ?> طلب</td><td class="n"><?= money((int)$b['s'], 'YER') ?></td></tr><?php endforeach; ?>
       <?php foreach ($byBranch as $b): ?><tr><td>فرع: <?= e($b['name']) ?></td><td><?= (int)$b['n'] ?> طلب</td><td class="n"><?= money((int)$b['s'], 'YER') ?></td></tr><?php endforeach; ?>
       <?php if (!$bySource): ?><tr><td class="empty">—</td></tr><?php endif; ?></tbody></table></div>
   </div>

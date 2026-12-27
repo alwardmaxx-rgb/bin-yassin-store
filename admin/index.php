@@ -305,7 +305,7 @@ case 'my_deliveries':
     view('my_deliveries', ['title' => $own ? 'توصيلاتي' : 'كل التوصيلات',
         'pending' => rows("SELECT o.*, a.name courier FROM orders o LEFT JOIN admins a ON a.id = o.courier_id WHERE $w AND status = 'shipping' ORDER BY o.id", $pp),
         'done'    => rows("SELECT * FROM orders WHERE $w AND status = 'delivered' AND collected_at LIKE ? ORDER BY collected_at DESC", array_merge($pp, [date('Y-m-d') . '%'])),
-        'owed'    => (int)val("SELECT COALESCE(SUM(collected),0) FROM orders WHERE $w AND settled = 0 AND collected IS NOT NULL AND source = 'web'", $pp)]);
+        'owed'    => (int)val("SELECT COALESCE(SUM(collected),0) FROM orders WHERE $w AND settled = 0 AND collected IS NOT NULL AND source <> 'pos'", $pp)]);
     break;
 
 case 'deliver':
