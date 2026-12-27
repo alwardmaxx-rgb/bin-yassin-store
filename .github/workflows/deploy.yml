@@ -9,6 +9,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: deploy
+
 jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
@@ -25,14 +28,27 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
+      # يتأكد أن المجلد هو مجلد المتجر الحي (فيه cron.php) قبل رفع أي ملف.
+      # -k: شهادة خادم FTP باسم الاستضافة وليست باسم الدومين، والاتصال نفسه مشفّر.
+      - name: تحديد مجلد المتجر على الاستضافة
+        if: env.HAS_FTP == 'true'
+        env:
+          SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USER: ${{ secrets.FTP_USERNAME }}
+          FTP_PASS: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.FTP_DIR }}
+        run: bash .github/find-ftp-dir.sh >> "$GITHUB_ENV"
+
+      # لا يلمس قاعدة البيانات ولا الصور ولا الإعدادات المحلية، ولا يعيد install.php.
       - name: رفع الملفات إلى الاستضافة
         if: env.HAS_FTP == 'true'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
+          server: ${{ env.DEPLOY_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ secrets.FTP_DIR || './public_html/' }}
+          protocol: ftps
+          server-dir: ${{ env.DEPLOY_DIR }}
           exclude: |
             **/.git*
             **/.git*/**
@@ -40,8 +56,7 @@ jobs:
             .devcontainer/**
             tests/**
             README.md
+            install.php
             config.local.php
-            data/*.sqlite*
-            data/backups/**
-            uploads/products/*/**
-            uploads/receipts/*/**
+            data/**
+            uploads/**
