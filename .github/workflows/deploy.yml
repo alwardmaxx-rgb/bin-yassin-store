@@ -70,6 +70,7 @@ jobs:
             .devcontainer/**
             tests/**
             app/**
+            codemagic.yaml
             README.md
             install.php
             config.local.php

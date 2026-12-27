@@ -1,0 +1,29 @@
+# بناء نسخة الآيفون على جهاز Mac سحابي من https://codemagic.io لمن لا يملك جهاز Mac.
+# الخطوات كاملة في app/README.md. لا توضع هنا أي مفاتيح أو كلمات مرور.
+workflows:
+  ios:
+    name: بن ياسين آيفون
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: app
+    integrations:
+      app_store_connect: binyasin # اسم مفتاح App Store Connect كما سُمّي في Codemagic
+    environment:
+      flutter: 3.50.4
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.binyasinhome.app
+    scripts:
+      - name: التوقيع
+        script: xcode-project use-profiles
+      - name: الحزم
+        script: flutter pub get
+      - name: البناء
+        script: flutter build ipa --release --build-number=$PROJECT_BUILD_NUMBER --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - $CM_BUILD_DIR/app/build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
