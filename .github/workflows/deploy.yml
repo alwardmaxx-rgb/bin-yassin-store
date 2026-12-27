@@ -44,11 +44,20 @@ jobs:
         if: env.HAS_FTP == 'true'
         run: find . -path ./.git -prune -o -type f -empty -exec sh -c 'for f; do echo > "$f"; done' _ {} +
 
+      - name: تجهيز سجل النشر
+        if: env.HAS_FTP == 'true'
+        env:
+          FTP_USER: ${{ secrets.FTP_USERNAME }}
+          FTP_PASS: ${{ secrets.FTP_PASSWORD }}
+        run: bash .github/seed-deploy-state.sh
+
       # لا يلمس قاعدة البيانات ولا الصور ولا الإعدادات المحلية، ولا يعيد install.php.
       - name: رفع الملفات إلى الاستضافة
+        id: upload
+        continue-on-error: true
         if: env.HAS_FTP == 'true'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
+        with: &upload
           server: ${{ env.DEPLOY_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
@@ -65,3 +74,9 @@ jobs:
             config.local.php
             data/**
             uploads/**
+
+      # الاتصال بالاستضافة ينقطع أحياناً، فنحاول مرة ثانية قبل أن نعدّ النشر فاشلاً
+      - name: إعادة الرفع إن انقطع الاتصال
+        if: steps.upload.outcome == 'failure'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with: *upload
