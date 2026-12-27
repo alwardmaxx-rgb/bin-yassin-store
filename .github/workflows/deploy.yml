@@ -39,6 +39,11 @@ jobs:
           FTP_DIR: ${{ secrets.FTP_DIR }}
         run: bash .github/find-ftp-dir.sh >> "$GITHUB_ENV"
 
+      # الملفات الفارغة تقطع اتصال FTPS المشفّر أحياناً (tlsv1 alert decode error)، فنضع فيها سطراً فارغاً قبل الرفع
+      - name: تجهيز الملفات الفارغة للرفع
+        if: env.HAS_FTP == 'true'
+        run: find . -path ./.git -prune -o -type f -empty -exec sh -c 'for f; do echo > "$f"; done' _ {} +
+
       # لا يلمس قاعدة البيانات ولا الصور ولا الإعدادات المحلية، ولا يعيد install.php.
       - name: رفع الملفات إلى الاستضافة
         if: env.HAS_FTP == 'true'
