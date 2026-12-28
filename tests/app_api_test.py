@@ -155,6 +155,19 @@ try:
     ok('OTP bound to device', api('order', {**b2, 'request_id': uuid.uuid4().hex, 'otp_code': code}, device='d2')['_code'] == 422)
     ok('OTP order', api('order', {**b2, 'request_id': uuid.uuid4().hex, 'otp_code': code})['ok'] and one('select phone_verified from orders order by id desc')[0] == 1)
     for _ in range(4): api('otp', {'phone': ph}, device='d%s' % uuid.uuid4().hex)
+    # واتساب الرسمي: الرمز بقالب المصادقة المستقل، ولا يُطلب قبل ضبط القالب
+    def otp_php(code):
+        return subprocess.run(['php', '-r', "require 'inc/bootstrap.php'; " + code], cwd=ROOT, capture_output=True, text=True).stdout
+    setting('sms_mode', 'wa_cloud'); setting('wa_template', 'order_update')
+    ok('cloud OTP off without its template', otp_php('echo json_encode(otp_required());').endswith('false'))
+    setting('wa_otp_template', 'otp_code')
+    ok('cloud OTP on with its template', otp_php('echo json_encode(otp_required());').endswith('true'))
+    t = json.loads(otp_php("echo json_encode(wa_cloud_payload('967711111111', 'نص', '4821'));"))['template']
+    ok('cloud OTP payload', t['name'] == 'otp_code' and [(x['type'], x['parameters'][0]['text']) for x in t['components']] == [('body', '4821'), ('button', '4821')]
+       and t['components'][1]['sub_type'] == 'url' and t['components'][1]['index'] == '0', t)
+    t = json.loads(otp_php("echo json_encode(wa_cloud_payload('967711111111', 'نص'));"))['template']
+    ok('cloud status payload unchanged', t['name'] == 'order_update' and t['components'] == [{'type': 'body', 'parameters': [{'type': 'text', 'text': 'نص'}]}], t)
+    setting('sms_mode', 'log')
     ok('OTP capped per phone across devices', api('otp', {'phone': ph}, device='zz')['_code'] == 429)
 
     # الحماية من التخمين

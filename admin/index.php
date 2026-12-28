@@ -677,7 +677,7 @@ case 'page_edit':
 
 /* ================= الربط والرسائل ================= */
 case 'integrations':
-    $keys = ['sms_mode', 'sms_url', 'sms_method', 'sms_body', 'sms_content_type', 'sms_headers', 'sms_success', 'wa_token', 'wa_phone_id', 'wa_template', 'wa_lang',
+    $keys = ['sms_mode', 'sms_url', 'sms_method', 'sms_body', 'sms_content_type', 'sms_headers', 'sms_success', 'wa_token', 'wa_phone_id', 'wa_template', 'wa_lang', 'wa_otp_template', 'wa_otp_lang',
              'ga4_id', 'meta_pixel'];
     foreach (array_keys(MSG_DEFAULTS) as $mk) $keys[] = 'msg_' . $mk;
     if (is_post()) {
@@ -697,9 +697,12 @@ case 'integrations':
         foreach (['new', 'confirmed', 'preparing', 'shipping', 'delivered', 'cancelled'] as $s) set_setting('msg_on_' . $s, input('msg_on_' . $s) ? '1' : '0');
         set_setting('abandoned_hours', (string)max(1, int_in('abandoned_hours', 3)));
         flash('تم حفظ إعدادات الربط.');
-        if ($act === 'test_msg') {
+        if (input('otp_enabled') && setting('sms_mode') === 'wa_cloud' && !otp_ready()) flash('رمز التحقق لن يُطلب من العملاء حتى تكتب اسم قالب رمز التحقق.', 'err');
+        if ($act === 'test_msg' || $act === 'test_otp') {
             $to = normalize_phone((string)input('test_phone'));
-            [$okk, $resp] = send_message($to, 'رسالة تجريبية من ' . setting('store_name', 'بن ياسين') . '. الرسائل تعمل ✓', 'test');
+            $code = $act === 'test_otp' ? (string)random_int(1000, 9999) : '';
+            [$okk, $resp] = $code !== '' ? send_message($to, fill_template(msg_template('otp'), ['code' => $code]), 'test', $code)
+                : send_message($to, 'رسالة تجريبية من ' . setting('store_name', 'بن ياسين') . '. الرسائل تعمل ✓', 'test');
             flash($okk ? 'تم إرسال الرسالة التجريبية. الرد: ' . mb_substr((string)$resp, 0, 150) : 'لم تُرسل: ' . mb_substr((string)$resp, 0, 200), $okk ? 'ok' : 'err');
         }
         redirect(aurl('integrations'));

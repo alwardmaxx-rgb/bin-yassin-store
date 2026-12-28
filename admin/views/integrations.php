@@ -36,10 +36,16 @@ $defOn = ['new' => '1', 'confirmed' => '0', 'preparing' => '0', 'shipping' => '1
         <div class="f"><label for="wa_template">اسم القالب</label><input id="wa_template" type="text" name="wa_template" value="<?= $s('wa_template') ?>" dir="ltr"></div>
         <div class="f"><label for="wa_lang">لغة القالب</label><input id="wa_lang" type="text" name="wa_lang" value="<?= $s('wa_lang', 'ar') ?>" dir="ltr"></div>
       </div>
+      <p class="hint">رمز التحقق له قالب مستقل: أنشئه في Meta من فئة «المصادقة» (Authentication) بزر «نسخ الرمز»، واكتب اسمه هنا. نص الرسالة تحدده Meta.</p>
+      <div class="g2">
+        <div class="f"><label for="wa_otp_template">اسم قالب رمز التحقق</label><input id="wa_otp_template" type="text" name="wa_otp_template" value="<?= $s('wa_otp_template') ?>" dir="ltr" placeholder="otp_code"></div>
+        <div class="f"><label for="wa_otp_lang">لغة قالب رمز التحقق</label><input id="wa_otp_lang" type="text" name="wa_otp_lang" value="<?= $s('wa_otp_lang', 'ar') ?>" dir="ltr"></div>
+      </div>
     </fieldset>
     <div class="g2" style="align-items:end">
       <div class="f"><label for="test_phone">تجربة: أرسل رسالة إلى</label><input id="test_phone" type="text" name="test_phone" dir="ltr" placeholder="7XXXXXXXX"></div>
-      <div class="f"><button class="btn btn-g" name="act" value="test_msg">احفظ وأرسل رسالة تجريبية</button></div>
+      <div class="f"><button class="btn btn-g" name="act" value="test_msg">احفظ وأرسل رسالة تجريبية</button>
+        <button class="btn btn-g" name="act" value="test_otp">احفظ وأرسل رمزاً تجريبياً</button></div>
     </div>
   </div>
 

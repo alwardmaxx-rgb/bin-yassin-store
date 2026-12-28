@@ -44,8 +44,8 @@ function messaging_on(): bool
     return in_array(setting('sms_mode', 'off'), ['log', 'http', 'wa_cloud'], true);
 }
 
-/** إرسال رسالة. يرجع [نجاح، رد المزود أو الخطأ] */
-function send_message(string $phone, string $text, string $kind = 'general'): array
+/** إرسال رسالة. يرجع [نجاح، رد المزود أو الخطأ]. $otp: رمز التحقق إن كانت الرسالة رمزاً */
+function send_message(string $phone, string $text, string $kind = 'general', string $otp = ''): array
 {
     $mode = setting('sms_mode', 'off');
     $to = intl_phone($phone);
@@ -58,7 +58,7 @@ function send_message(string $phone, string $text, string $kind = 'general'): ar
         } elseif ($mode === 'http') {
             [$ok, $resp] = sms_http($to, $text);
         } elseif ($mode === 'wa_cloud') {
-            [$ok, $resp] = wa_cloud_send($to, $text);
+            [$ok, $resp] = wa_cloud_send($to, $text, $otp);
         }
     } catch (Throwable $e) {
         $resp = 'خطأ: ' . $e->getMessage();
@@ -110,17 +110,33 @@ function sms_http(string $to, string $text): array
     return [$ok, "HTTP $code: $res"];
 }
 
+/**
+ * محتوى رسالة Cloud API. رمز التحقق له قالب مستقل من فئة Authentication: نصه ثابت من Meta،
+ * ويُرسل الرمز مرتين (في النص وفي زر النسخ).
+ */
+function wa_cloud_payload(string $to, string $text, string $otp = ''): array
+{
+    $base = ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to];
+    if ($otp !== '') {
+        $param = [['type' => 'text', 'text' => $otp]];
+        return $base + ['type' => 'template', 'template' => ['name' => trim((string)setting('wa_otp_template', '')), 'language' => ['code' => trim((string)setting('wa_otp_lang', '')) ?: 'ar'],
+            'components' => [['type' => 'body', 'parameters' => $param], ['type' => 'button', 'sub_type' => 'url', 'index' => '0', 'parameters' => $param]]]];
+    }
+    $tpl = trim((string)setting('wa_template', ''));
+    return $base + ($tpl !== ''
+        ? ['type' => 'template', 'template' => ['name' => $tpl, 'language' => ['code' => setting('wa_lang', 'ar')],
+            'components' => [['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $text]]]]]]
+        : ['type' => 'text', 'text' => ['body' => $text]]);
+}
+
 /** واتساب الأعمال الرسمي (Cloud API) */
-function wa_cloud_send(string $to, string $text): array
+function wa_cloud_send(string $to, string $text, string $otp = ''): array
 {
     $token = trim((string)setting('wa_token', ''));
     $pid = trim((string)setting('wa_phone_id', ''));
     if ($token === '' || $pid === '') return [false, 'أكمل بيانات واتساب الأعمال.'];
-    $tpl = trim((string)setting('wa_template', ''));
-    $payload = $tpl !== ''
-        ? ['messaging_product' => 'whatsapp', 'to' => $to, 'type' => 'template', 'template' => ['name' => $tpl, 'language' => ['code' => setting('wa_lang', 'ar')],
-            'components' => [['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $text]]]]]]
-        : ['messaging_product' => 'whatsapp', 'to' => $to, 'type' => 'text', 'text' => ['body' => $text]];
+    if ($otp !== '' && trim((string)setting('wa_otp_template', '')) === '') return [false, 'اكتب اسم قالب رمز التحقق أولاً.'];
+    $payload = wa_cloud_payload($to, $text, $otp);
     [$code, $res] = http_request('POST', "https://graph.facebook.com/v20.0/$pid/messages", json_encode($payload, JSON_UNESCAPED_UNICODE),
         ['Authorization: Bearer ' . $token, 'Content-Type: application/json']);
     return [$code >= 200 && $code < 300, "HTTP $code: $res"];
@@ -140,9 +156,15 @@ function order_status_notify(int $oid, string $status): void
 }
 
 /* ---------- رمز التحقق OTP ---------- */
+function otp_ready(): bool
+{
+    // واتساب الرسمي لا يرسل الرمز إلا بقالبه الخاص، وبدونه لا نطلب رمزاً حتى لا يتوقف إتمام الطلبات
+    return messaging_on() && (setting('sms_mode', 'off') !== 'wa_cloud' || trim((string)setting('wa_otp_template', '')) !== '');
+}
+
 function otp_required(): bool
 {
-    return setting('otp_enabled', '0') === '1' && messaging_on();
+    return setting('otp_enabled', '0') === '1' && otp_ready();
 }
 
 function otp_send(string $phone): array
@@ -153,7 +175,7 @@ function otp_send(string $phone): array
     $hist = array_filter($_SESSION['otp_hist'] ?? [], fn($t) => $t > time() - 3600);
     if (count($hist) >= 5) return [false, 'طلبت رموزاً كثيرة، حاول بعد ساعة.'];
     $code = (string)random_int(1000, 9999);
-    [$ok, $err] = send_message($phone, fill_template(msg_template('otp'), ['code' => $code]), 'otp');
+    [$ok, $err] = send_message($phone, fill_template(msg_template('otp'), ['code' => $code]), 'otp', $code);
     if (!$ok) return [false, 'تعذر إرسال الرمز، تأكد من الرقم أو اطلب بدون تحقق عبر الواتساب.'];
     $hist[] = time();
     $_SESSION['otp_hist'] = $hist;
