@@ -1,0 +1,52 @@
+name: فحص تطبيق الجوال
+
+# يفحص التطبيق ويتأكد أنه يُبنى لأندرويد وآيفون. لا ينشر شيئاً ولا يحتاج مفاتيح توقيع.
+on:
+  push:
+    paths: ['app/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: app
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build appbundle --release
+
+  ios:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter build ios --release --no-codesign
+      - name: محتويات النسخة
+        run: |
+          plutil -p build/ios/iphoneos/Runner.app/Info.plist | grep -E "CFBundleIdentifier|CFBundleDisplayName|DTSDKName|MinimumOSVersion|NonExempt|UIDeviceFamily" -A1
+          find build/ios/iphoneos/Runner.app -name PrivacyInfo.xcprivacy

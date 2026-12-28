@@ -261,6 +261,28 @@ switch ($page) {
             'plog' => rows('SELECT * FROM points_log WHERE customer_id = ? ORDER BY id DESC LIMIT 15', [$c['id']])]);
         break;
 
+    /* رابط حذف الحساب المطلوب في صفحة التطبيق على جوجل بلاي، ويعمل بدون التطبيق */
+    case 'delete_account':
+        $err = null;
+        if (is_post()) {
+            csrf_check();
+            $phone = normalize_phone((string)input('phone'));
+            if (hit_limit('login:' . $phone, 8) || hit_limit('login:' . client_ip(), 60)) $err = 'محاولات كثيرة، حاول بعد 10 دقائق.';
+            else {
+                $u = row('SELECT * FROM customers WHERE phone = ?', [$phone]);
+                if ($u && password_verify((string)($_POST['password'] ?? ''), $u['password_hash'])) {
+                    delete_customer($u);
+                    unset($_SESSION['customer_id'], $_SESSION['my_orders']);
+                    session_regenerate_id(true);
+                    flash('تم حذف حسابك وبياناتك.');
+                    redirect(url());
+                }
+                $err = 'رقم الجوال أو كلمة المرور غير صحيحة.';
+            }
+        }
+        render('delete_account', ['title' => 'حذف الحساب', 'err' => $err]);
+        break;
+
     case 'capture':
         if (is_post()) { csrf_check(); capture_cart((string)input('name'), normalize_phone((string)input('phone'))); }
         http_response_code(204);

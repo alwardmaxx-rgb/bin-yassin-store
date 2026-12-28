@@ -28,6 +28,7 @@
         <button class="btn btn-block">حفظ</button>
       </form>
       <a class="btn btn-ghost btn-block" style="margin-top:8px" href="<?= url('logout') ?>">تسجيل الخروج</a>
+      <a class="hint" style="display:block;text-align:center;margin-top:12px;text-decoration:underline" href="<?= url('delete_account') ?>">حذف الحساب</a>
     </aside>
   </div>
 </div>

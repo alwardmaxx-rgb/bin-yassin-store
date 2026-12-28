@@ -51,7 +51,7 @@ try:
         ad.goto(B + '/install.php')
         ad.fill('#u', 'admin'); ad.fill('#p', 'Secret#2026'); ad.fill('#p2', 'Secret#2026'); ad.click('button.btn-o'); ad.wait_for_load_state()
         c = db()
-        ok('fresh install with schema v3', c.execute("select v from settings where k='schema_v'").fetchone()[0] == '3')
+        ok('fresh install with schema v4', c.execute("select v from settings where k='schema_v'").fetchone()[0] == '4')
 
         # الربط والرسائل: وضع تجريبي + OTP + API
         ad.goto(B + '/admin/index.php?p=integrations')

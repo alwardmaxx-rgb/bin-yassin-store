@@ -1,6 +1,6 @@
 <?php
 /** إنشاء الجداول تلقائياً عند أول تشغيل (يعمل مع SQLite و MySQL) */
-const SCHEMA_VERSION = '3';
+const SCHEMA_VERSION = '4';
 
 function ensure_schema(): void
 {
@@ -46,6 +46,9 @@ function ensure_schema(): void
             approved INT DEFAULT 0, created_at VARCHAR(19))",
         "branches (id $pk, name $str NOT NULL, address TEXT, phone VARCHAR(30), pickup INT DEFAULT 1, active INT DEFAULT 1, sort INT DEFAULT 0)",
         "expenses (id $pk, title $str NOT NULL, amount INT NOT NULL, category VARCHAR(60), spent_on VARCHAR(10), note TEXT, admin_id INT NULL, created_at VARCHAR(19))",
+        "app_tokens (id $pk, customer_id INT NOT NULL, token_hash VARCHAR(64) NOT NULL UNIQUE, created_at VARCHAR(19))",
+        "app_hits (id $pk, k VARCHAR(64) NOT NULL, t INT NOT NULL)",
+        "app_otp (k VARCHAR(64) PRIMARY KEY, v TEXT, t INT NOT NULL)",
     ]);
     foreach ($tables as $t) {
         db()->exec("CREATE TABLE IF NOT EXISTS $t$eng");
@@ -58,7 +61,7 @@ function ensure_schema(): void
         'orders'      => ['courier_id' => 'INT NULL', 'collected' => 'INT NULL', 'collected_at' => 'VARCHAR(19) NULL', 'settled' => 'INT DEFAULT 0',
                           'settled_at' => 'VARCHAR(19) NULL', 'branch_id' => 'INT NULL', 'source' => "VARCHAR(10) DEFAULT 'web'",
                           'delivery_type' => "VARCHAR(10) DEFAULT 'delivery'", 'points_used' => 'INT DEFAULT 0', 'points_discount' => 'INT DEFAULT 0',
-                          'points_earned' => 'INT DEFAULT 0', 'phone_verified' => 'INT DEFAULT 0', 'session_key' => 'VARCHAR(64) NULL'],
+                          'points_earned' => 'INT DEFAULT 0', 'phone_verified' => 'INT DEFAULT 0', 'session_key' => 'VARCHAR(64) NULL', 'anonymize' => 'INT DEFAULT 0'],
         'order_items' => ['cost' => 'INT DEFAULT 0'],
         'coupons'     => ['influencer' => 'VARCHAR(120) NULL', 'commission' => 'INT DEFAULT 0'],
         'customers'   => ['points' => 'INT DEFAULT 0'],
@@ -74,6 +77,7 @@ function ensure_schema(): void
             'products(category_id)', 'product_images(product_id)', 'product_options(product_id)',
             'product_option_values(option_id)', 'orders(status)', 'orders(created_at)', 'order_items(order_id)', 'orders(customer_id)',
             'products(sku)', 'products(barcode)', 'orders(courier_id)', 'reviews(product_id)', 'stock_alerts(product_id)',
+            'orders(session_key)', 'app_hits(k)',
         ];
         foreach ($idx as $i => $def) {
             db()->exec("CREATE INDEX IF NOT EXISTS ix_$i ON $def");
