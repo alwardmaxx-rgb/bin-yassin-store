@@ -6,7 +6,6 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import 'auth_screen.dart';
-import 'intro_screen.dart';
 import 'order_screen.dart';
 import 'page_screen.dart';
 import 'profile_screen.dart';
@@ -93,7 +92,6 @@ class AccountScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         _Group([
-          _Item(Icons.help_outline_rounded, 'طريقة استخدام التطبيق', () => push(context, const IntroScreen(replay: true))),
           _Item(Icons.chat_outlined, 'راسلنا على الواتساب', () => openWhatsApp(context)),
           for (final p in cfg?.phones ?? const <({String label, String number})>[]) _Item(Icons.call_outlined, p.label, () => callPhone(context, p.number), value: p.number),
         ]),

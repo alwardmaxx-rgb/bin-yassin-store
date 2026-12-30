@@ -88,7 +88,7 @@ CartItem item(int pid, {int qty = 1}) => CartItem.fromJson(line(pid, qty));
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({'intro_seen': true});
+    SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
   });
 
@@ -146,7 +146,7 @@ void main() {
   testWidgets('تغيّر السعر يوقف الطلب ويعرض السعر الجديد', (t) async {
     final s = FakeStore();
     s.overrides['order'] = (b) => (409, {'error': 'تغيّرت الأسعار', 'quote': {...s.quote(b), 'total': 9999}});
-    SharedPreferences.setMockInitialValues({'intro_seen': true, 'device': 'x', 'customer': jsonEncode(customer)});
+    SharedPreferences.setMockInitialValues({'device': 'x', 'customer': jsonEncode(customer)});
     FlutterSecureStorage.setMockInitialValues({'token': 'tok'});
     final app = await start(t, s);
     expect(app.signedIn, isTrue);
@@ -177,7 +177,7 @@ void main() {
 
   testWidgets('حذف الحساب من داخل التطبيق', (t) async {
     final s = FakeStore();
-    SharedPreferences.setMockInitialValues({'intro_seen': true, 'device': 'x', 'customer': jsonEncode(customer)});
+    SharedPreferences.setMockInitialValues({'device': 'x', 'customer': jsonEncode(customer)});
     FlutterSecureStorage.setMockInitialValues({'token': 'tok'});
     final app = await start(t, s);
     await t.tap(find.text('حسابي'));
@@ -214,41 +214,6 @@ void main() {
     expect(app.money(14000, currency: 'SAR', rate: 140), '100.00 ر.س');
     expect(PhoneField.clean('٧٧٧ ١١١-٢٢٢'), '777111222');
     expect(fixModels('صحن 690-9'), 'صحن \u2066690-9\u2069');
-  });
-
-  testWidgets('أول تشغيل: الشرح يظهر مرة واحدة، ثم الشراء كزائر', (t) async {
-    SharedPreferences.setMockInitialValues({});
-    await start(t, FakeStore());
-    expect(find.text('اختر منتجك'), findsOneWidget);
-    for (final title in ['أرسل طلبك', 'تابع طلبك', 'بحساب أو كزائر']) {
-      await t.tap(find.text('التالي'));
-      await t.pumpAndSettle();
-      expect(find.text(title), findsOneWidget);
-    }
-    await t.tap(find.text('تسوّق كزائر'));
-    await t.pumpAndSettle();
-    expect(find.text('بيتك أسهل'), findsOneWidget);
-    await t.pumpWidget(const SizedBox());
-    await start(t, FakeStore());
-    expect(find.text('بيتك أسهل'), findsOneWidget);
-  });
-
-  testWidgets('إنشاء حساب من الشرح يفتح التسجيل، والرجوع يفتح المتجر', (t) async {
-    SharedPreferences.setMockInitialValues({});
-    await start(t, FakeStore());
-    await t.fling(find.byType(PageView), const Offset(200, 0), 1500);
-    await t.pumpAndSettle();
-    expect(find.text('أرسل طلبك'), findsOneWidget);
-    for (var i = 0; i < 2; i++) {
-      await t.tap(find.text('التالي'));
-      await t.pumpAndSettle();
-    }
-    await t.tap(find.text('إنشاء حساب'));
-    await t.pumpAndSettle();
-    expect(find.text('إنشاء الحساب'), findsOneWidget);
-    await t.tap(find.byType(BackButton));
-    await t.pumpAndSettle();
-    expect(find.text('بيتك أسهل'), findsOneWidget);
   });
 
   testWidgets('اطلب مرة أخرى: يضيف المتوفر بسعر اليوم وينبّه لغيره، والتقييم يُرسل', (t) async {
@@ -307,18 +272,6 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('بحثت مؤخراً عن'), findsOneWidget);
   });
-
-  for (final (size, text) in [(const Size(320, 568), 1.0), (const Size(360, 740), 2.0), (const Size(820, 1180), 1.0)]) {
-    testWidgets('الشرح لا يخرج عن الشاشة ${size.width.toInt()} بحجم خط $text', (t) async {
-      SharedPreferences.setMockInitialValues({});
-      await start(t, FakeStore(), size: size, text: text);
-      for (var i = 0; i < 3; i++) {
-        await t.tap(find.text('التالي'));
-        await t.pumpAndSettle();
-      }
-      expect(t.takeException(), isNull);
-    });
-  }
 
   for (final (size, text) in [(const Size(320, 568), 1.0), (const Size(360, 740), 2.0), (const Size(820, 1180), 1.0)]) {
     testWidgets('لا تخرج العناصر عن الشاشة ${size.width.toInt()} بحجم خط $text', (t) async {

@@ -32,16 +32,9 @@ void main() {
     }
 
     await app.main();
-    await waitFor(find.text('اختر منتجك'), 'شرح أول تشغيل');
+    await waitFor(find.byType(ProductCard), 'منتجات الرئيسية');
     // ignore: avoid_print
     print('TOUR-START');
-    for (var i = 0; i < 3; i++) {
-      await hold(4);
-      await t.tap(find.text('التالي'));
-    }
-    await hold(4);
-    await t.tap(find.text('تسوّق كزائر'));
-    await waitFor(find.byType(ProductCard), 'منتجات الرئيسية');
     await hold(4);
     await t.fling(find.byType(CustomScrollView).first, const Offset(0, -420), 900);
     await hold(4);

@@ -30,9 +30,6 @@ class AppState extends ChangeNotifier {
   /// طلبات تمت بدون حساب من هذا الجهاز، لمتابعتها لاحقاً.
   List<({String number, String phone})> guestOrders = [];
   ThemeMode themeMode = ThemeMode.system;
-
-  /// شاهد الزبون شرح أول تشغيل أو تخطاه.
-  bool introSeen = false;
   String? _currency;
 
   static Future<AppState> load(Api api) async {
@@ -59,7 +56,6 @@ class AppState extends ChangeNotifier {
     guestOrders = mapList(_json('guest_orders'), (o) => (number: o['number'] as String, phone: o['phone'] as String));
     themeMode = ThemeMode.values.asNameMap()[_prefs.getString('theme')] ?? ThemeMode.system;
     _currency = _prefs.getString('currency');
-    introSeen = _prefs.getBool('intro_seen') ?? false;
     try {
       final c = _json('cache_config') as Json?;
       if (c != null) config = StoreConfig.fromJson(c);
@@ -118,12 +114,6 @@ class AppState extends ChangeNotifier {
   }
 
   /* ---------- العملة والمظهر ---------- */
-
-  void finishIntro() {
-    introSeen = true;
-    _prefs.setBool('intro_seen', true);
-    notifyListeners();
-  }
 
   String get currency => _currency ?? config?.currency ?? 'YER';
 
