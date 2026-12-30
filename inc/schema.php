@@ -1,6 +1,6 @@
 <?php
 /** إنشاء الجداول تلقائياً عند أول تشغيل (يعمل مع SQLite و MySQL) */
-const SCHEMA_VERSION = '5-partners';
+const SCHEMA_VERSION = '6';
 
 function ensure_schema(): void
 {
@@ -46,6 +46,11 @@ function ensure_schema(): void
             approved INT DEFAULT 0, created_at VARCHAR(19))",
         "branches (id $pk, name $str NOT NULL, address TEXT, phone VARCHAR(30), pickup INT DEFAULT 1, active INT DEFAULT 1, sort INT DEFAULT 0)",
         "expenses (id $pk, title $str NOT NULL, amount INT NOT NULL, category VARCHAR(60), spent_on VARCHAR(10), note TEXT, admin_id INT NULL, created_at VARCHAR(19))",
+        "delivery_apps (id $pk, name $str NOT NULL, phone VARCHAR(30) NULL, mode VARCHAR(10) NOT NULL DEFAULT 'page', auto_on VARCHAR(20) NOT NULL DEFAULT 'manual',
+            access_key VARCHAR(64) NOT NULL UNIQUE, pickup_address TEXT, push_url TEXT, push_type VARCHAR(10) DEFAULT 'json', push_headers TEXT, push_body TEXT,
+            cancel_url TEXT, status_map TEXT, active INT DEFAULT 1, created_at VARCHAR(19))",
+        "deliveries (id $pk, order_id INT NOT NULL, app_id INT NOT NULL, state VARCHAR(20) NOT NULL, tries INT DEFAULT 0, next_try VARCHAR(19) NULL, last_error TEXT,
+            ext_ref VARCHAR(100) NULL, tracking_url TEXT, driver_name VARCHAR(100) NULL, driver_phone VARCHAR(30) NULL, reason TEXT, created_at VARCHAR(19), updated_at VARCHAR(19))",
         "app_tokens (id $pk, customer_id INT NOT NULL, token_hash VARCHAR(64) NOT NULL UNIQUE, created_at VARCHAR(19))",
         "app_hits (id $pk, k VARCHAR(64) NOT NULL, t INT NOT NULL)",
         "app_otp (k VARCHAR(64) PRIMARY KEY, v TEXT, t INT NOT NULL)",
@@ -83,7 +88,7 @@ function ensure_schema(): void
             'products(category_id)', 'product_images(product_id)', 'product_options(product_id)',
             'product_option_values(option_id)', 'orders(status)', 'orders(created_at)', 'order_items(order_id)', 'orders(customer_id)',
             'products(sku)', 'products(barcode)', 'orders(courier_id)', 'reviews(product_id)', 'stock_alerts(product_id)',
-            'orders(session_key)', 'app_hits(k)', 'partner_orders(partner_id)',
+            'orders(session_key)', 'app_hits(k)', 'deliveries(order_id)', 'deliveries(app_id)', 'partner_orders(partner_id)', // الجديد في الآخر: الفهارس مسماة بترتيبها
         ];
         foreach ($idx as $i => $def) {
             db()->exec("CREATE INDEX IF NOT EXISTS ix_$i ON $def");

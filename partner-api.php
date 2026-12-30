@@ -222,7 +222,7 @@ switch ((string)($_GET['r'] ?? '')) {
         update('partner_orders', ['order_id' => $oid], $lid);
         notify_new_order($oid);
         order_status_notify($oid, 'new');
-        if (function_exists('delivery_auto')) delivery_auto($oid, true); // الربط مع تطبيقات التوصيل
+        delivery_auto($oid, true); // الربط مع تطبيقات التوصيل
         out(['ok' => true, 'order' => partner_order_out(row('SELECT * FROM orders WHERE id = ?', [$oid]), $ref)], 201);
 
     case 'orders':

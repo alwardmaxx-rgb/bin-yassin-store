@@ -31,7 +31,9 @@ if (setting('abandoned_auto', '0') === '1' && messaging_on()) {
 q('DELETE FROM messages WHERE created_at < ?', [date('Y-m-d H:i:s', time() - 90 * 86400)]);
 // 4) محو بيانات التواصل من طلبات الحسابات المحذوفة بعد انتهاء مدتها
 purge_deleted_orders();
-// 5) إعادة إرسال إشعارات المتاجر الشريكة التي لم تصل
+// 5) إعادة إرسال الطلبات التي لم تصل إلى تطبيقات التوصيل
+if ($n = delivery_retry_due()) $log[] = "delivery retries: $n";
+// 6) إعادة إرسال إشعارات المتاجر الشريكة التي لم تصل
 if ($n = partner_hooks_send()) $log[] = "partner hooks: $n";
 set_setting('cron_last', now());
 echo implode("\n", $log ?: ['nothing to do']), "\n";

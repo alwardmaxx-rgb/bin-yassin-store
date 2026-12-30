@@ -39,6 +39,9 @@ jobs:
       - name: اختبار واجهة تطبيق الجوال
         run: python tests/app_api_test.py
 
+      - name: اختبار تطبيقات التوصيل
+        run: python tests/delivery_test.py
+
       - name: اختبار واجهة المتاجر الشريكة
         run: python tests/partner_api_test.py
 

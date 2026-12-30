@@ -1,6 +1,7 @@
 User-agent: *
 Disallow: /admin/
 Disallow: /install.php
+Disallow: /delivery.php
 Disallow: /index.php?p=cart
 Disallow: /index.php?p=checkout
 Disallow: /index.php?p=account

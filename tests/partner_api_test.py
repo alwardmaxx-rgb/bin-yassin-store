@@ -13,7 +13,7 @@ shutil.rmtree(ROOT + '/uploads/products/demo', ignore_errors=True)
 
 LOG = os.path.join(SHOTS, 'php-partner-api.log')
 log = open(LOG, 'w')
-PORT = os.environ.get('PARTNER_API_PORT', '8096')
+PORT = os.environ.get('PARTNER_API_PORT', '8095')
 srv = subprocess.Popen(['php', '-d', 'display_errors=stderr', '-d', 'log_errors=1', '-S', '127.0.0.1:' + PORT, '-t', ROOT], stdout=log, stderr=log,
                        env={**os.environ, 'PHP_CLI_SERVER_WORKERS': '4'})
 time.sleep(1)

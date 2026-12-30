@@ -340,6 +340,7 @@ switch ((string)($_GET['r'] ?? '')) {
         if ($c && !$pickup && (!$c['address'] || !$c['zone_id'])) update('customers', ['address' => $d['address'], 'zone_id' => $s['zone']['id']], (int)$c['id']);
         notify_new_order($oid);
         order_status_notify($oid, 'new');
+        delivery_auto($oid, true);
         out(['ok' => true, 'order' => order_out(row('SELECT * FROM orders WHERE id = ?', [$oid]))]);
 
     case 'track':

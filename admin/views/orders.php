@@ -1,5 +1,5 @@
 <?php
-$qs = array_filter(['status' => input('status'), 'payment' => input('payment'), 'q' => input('q'), 'from' => input('from'), 'to' => input('to'), 'review' => input('review')]);
+$qs = array_filter(['status' => input('status'), 'payment' => input('payment'), 'q' => input('q'), 'from' => input('from'), 'to' => input('to'), 'review' => input('review'), 'dlv' => input('dlv')]);
 $actions = '<a class="btn btn-g" href="' . aurl('orders', $qs + ['export' => 'csv']) . '">تصدير Excel (CSV)</a>';
 require __DIR__ . '/_top.php'; $st = (string)input('status');
 ?>
@@ -22,7 +22,7 @@ require __DIR__ . '/_top.php'; $st = (string)input('status');
   <td><b><?= e($o['name']) ?></b><div class="hint num"><?= e($o['phone']) ?></div></td>
   <td><?= e($o['zone_name']) ?></td>
   <td><?= e(PAYMENT_METHODS[$o['payment']] ?? '') ?><br><span class="pill <?= e($o['payment_status']) ?>"><?= e(PAYMENT_STATUSES[$o['payment_status']] ?? '') ?></span></td>
-  <td><span class="pill <?= e($o['status']) ?>"><?= e(status_label($o['status'])) ?></span></td>
+  <td><span class="pill <?= e($o['status']) ?>"><?= e(status_label($o['status'])) ?></span><?php if ($dlv = delivery_of((int)$o['id'])): ?><div class="hint" <?= in_array($dlv['state'], ['error', 'failed'], true) ? 'style="color:var(--err)"' : '' ?>><?= e($dlv['app']) ?>: <?= e(DELIVERY_STATES[$dlv['state']]) ?></div><?php endif; ?></td>
   <td class="n"><b><?= money((int)$o['total'], 'YER') ?></b><?php if ($o['currency'] === 'SAR'): ?><div class="hint"><?= money((int)$o['total'], 'SAR', (float)$o['rate']) ?></div><?php endif; ?></td>
 </tr>
 <?php endforeach; ?>
