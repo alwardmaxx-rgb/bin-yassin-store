@@ -1,6 +1,7 @@
 // جولة في التطبيق على جهاز أو محاكي بمنتجات المتجر الحقيقية، لالتقاط الصور والفيديو.
 // تتصفح فقط وتتوقف قبل تأكيد الطلب، فلا تصل أي طلبات إلى المتجر.
 import 'package:binyasin/main.dart' as app;
+import 'package:binyasin/screens/categories_screen.dart';
 import 'package:binyasin/widgets/product_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -40,11 +41,16 @@ void main() {
     await hold(4);
 
     await tab('الأقسام');
-    await t.tap(find.text('قدور').last);
+    final pots = find.descendant(of: find.byType(CategoriesScreen), matching: find.text('القدور'));
+    await waitFor(find.byType(ListTile), 'قائمة الأقسام');
+    await t.scrollUntilVisible(pots, 200, scrollable: find.descendant(of: find.byType(CategoriesScreen), matching: find.byType(Scrollable)).first);
+    await hold(2);
+    await t.tap(pots);
     await waitFor(find.byType(ProductCard), 'منتجات القسم');
     await hold(5);
 
-    await t.tap(find.byType(ProductCard).hitTestable().first);
+    // منتج متوفر بلا خيارات، ليُضاف إلى السلة مباشرة
+    await t.tap(find.ancestor(of: find.byTooltip('أضف إلى السلة').hitTestable(), matching: find.byType(ProductCard)).first);
     await waitFor(find.text('أضف للسلة'), 'صفحة المنتج');
     await hold(5);
     await t.tap(find.text('أضف للسلة'));
@@ -56,6 +62,7 @@ void main() {
 
     await tab('السلة');
     await hold(2);
+    await waitFor(find.text('إتمام الطلب'), 'زر إتمام الطلب');
     await t.tap(find.text('إتمام الطلب'));
     await hold(6);
     await t.tap(find.byType(BackButton).hitTestable());
