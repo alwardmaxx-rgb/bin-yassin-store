@@ -590,7 +590,7 @@ case 'order':
         }
         redirect(aurl('order', ['id' => $o['id']]));
     }
-    view('order', ['title' => 'الطلب ' . $o['number'], 'o' => $o,
+    view('order', ['title' => 'الطلب ' . $o['number'], 'o' => $o, 'partner' => order_partner((int)$o['id']),
         'items' => rows('SELECT * FROM order_items WHERE order_id = ?', [$o['id']]),
         'log'   => rows('SELECT l.*, a.name admin FROM order_log l LEFT JOIN admins a ON a.id = l.admin_id WHERE order_id = ? ORDER BY l.id DESC', [$o['id']]),
         'cust'  => $o['customer_id'] ? row('SELECT * FROM customers WHERE id = ?', [$o['customer_id']]) : null,
@@ -773,6 +773,43 @@ case 'integrations':
     }
     if (setting('cron_key', '') === '') set_setting('cron_key', bin2hex(random_bytes(16)));
     view('integrations', ['title' => 'الربط والرسائل']);
+    break;
+
+/* ================= المتاجر الشريكة ================= */
+case 'partners':
+    if (is_post()) {
+        $id = int_in('id');
+        $old = $id ? row('SELECT * FROM partners WHERE id = ?', [$id]) : null;
+        if ($id && !$old) redirect(aurl('partners'));
+        if (input('act') === 'key' && $old) {
+            [$key, $d] = partner_key_new();
+            update('partners', $d, $id);
+            $_SESSION['partner_key'] = ['name' => $old['name'], 'key' => $key];
+            redirect(aurl('partners'));
+        }
+        $hook = mb_substr((string)input('webhook_url'), 0, 500);
+        $d = ['name' => mb_substr((string)input('name'), 0, 120), 'phone' => normalize_phone((string)input('phone')), 'commission' => max(0, min(50, int_in('commission'))),
+              'can_order' => input('can_order') ? 1 : 0, 'active' => input('active') ? 1 : 0, 'webhook_url' => $hook];
+        $back = aurl('partners', $id ? ['edit' => $id] : []);
+        if ($d['name'] === '') { flash('اكتب اسم المتجر الشريك.', 'err'); redirect($back); }
+        if ($hook !== '' && (!str_starts_with($hook, 'https://') || !filter_var($hook, FILTER_VALIDATE_URL))) { flash('رابط الإشعارات يجب أن يبدأ بـ https://', 'err'); redirect($back); }
+        if ($id) update('partners', $d, $id);
+        else {
+            [$key, $kd] = partner_key_new();
+            insert('partners', $d + $kd + ['webhook_secret' => bin2hex(random_bytes(24)), 'created_at' => now()]);
+            $_SESSION['partner_key'] = ['name' => $d['name'], 'key' => $key];
+        }
+        flash($id ? 'تم حفظ الشريك.' : 'تمت إضافة الشريك.');
+        redirect(aurl('partners'));
+    }
+    $newKey = $_SESSION['partner_key'] ?? null;
+    unset($_SESSION['partner_key']);
+    $del = "FROM partner_orders l JOIN orders o ON o.id = l.order_id WHERE l.partner_id = p.id AND o.status = 'delivered'";
+    view('partners', ['title' => 'المتاجر الشريكة', 'newKey' => $newKey,
+        'items' => rows("SELECT p.*, (SELECT COUNT(*) FROM partner_orders l WHERE l.partner_id = p.id AND l.order_id IS NOT NULL) n,
+            (SELECT COALESCE(SUM(o.subtotal), 0) $del) sales, (SELECT COALESCE(SUM(l.commission), 0) $del) due FROM partners p ORDER BY p.active DESC, p.id DESC"),
+        'hooks' => rows("SELECT h.*, p.name, o.number FROM partner_hooks h JOIN partners p ON p.id = h.partner_id JOIN orders o ON o.id = h.order_id WHERE h.state <> 'sent' AND h.tries > 0 ORDER BY h.id DESC LIMIT 20"),
+        'edit' => int_in('edit') ? row('SELECT * FROM partners WHERE id = ?', [int_in('edit')]) : null]);
     break;
 
 case 'messages':

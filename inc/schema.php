@@ -1,6 +1,6 @@
 <?php
 /** إنشاء الجداول تلقائياً عند أول تشغيل (يعمل مع SQLite و MySQL) */
-const SCHEMA_VERSION = '5';
+const SCHEMA_VERSION = '6';
 
 function ensure_schema(): void
 {
@@ -54,6 +54,12 @@ function ensure_schema(): void
         "app_tokens (id $pk, customer_id INT NOT NULL, token_hash VARCHAR(64) NOT NULL UNIQUE, created_at VARCHAR(19))",
         "app_hits (id $pk, k VARCHAR(64) NOT NULL, t INT NOT NULL)",
         "app_otp (k VARCHAR(64) PRIMARY KEY, v TEXT, t INT NOT NULL)",
+        "partners (id $pk, name $str NOT NULL, phone VARCHAR(30), key_hash VARCHAR(64) NOT NULL UNIQUE, key_hint VARCHAR(8), commission INT DEFAULT 0,
+            can_order INT DEFAULT 1, active INT DEFAULT 1, webhook_url VARCHAR(500) DEFAULT '', webhook_secret VARCHAR(64), created_at VARCHAR(19), last_seen VARCHAR(19) NULL)",
+        "partner_orders (id $pk, partner_id INT NOT NULL, order_id INT NULL UNIQUE, ref VARCHAR(64) NOT NULL, ref_hash VARCHAR(64) NOT NULL UNIQUE,
+            commission INT DEFAULT 0, created_at VARCHAR(19))",
+        "partner_hooks (id $pk, partner_id INT NOT NULL, order_id INT NOT NULL, status VARCHAR(20), tries INT DEFAULT 0, next_at INT NOT NULL,
+            state VARCHAR(10) DEFAULT 'pending', response TEXT, created_at VARCHAR(19))",
     ]);
     foreach ($tables as $t) {
         db()->exec("CREATE TABLE IF NOT EXISTS $t$eng");
@@ -82,7 +88,7 @@ function ensure_schema(): void
             'products(category_id)', 'product_images(product_id)', 'product_options(product_id)',
             'product_option_values(option_id)', 'orders(status)', 'orders(created_at)', 'order_items(order_id)', 'orders(customer_id)',
             'products(sku)', 'products(barcode)', 'orders(courier_id)', 'reviews(product_id)', 'stock_alerts(product_id)',
-            'orders(session_key)', 'app_hits(k)', 'deliveries(order_id)', 'deliveries(app_id)',
+            'orders(session_key)', 'app_hits(k)', 'deliveries(order_id)', 'deliveries(app_id)', 'partner_orders(partner_id)', // الجديد في الآخر: الفهارس مسماة بترتيبها
         ];
         foreach ($idx as $i => $def) {
             db()->exec("CREATE INDEX IF NOT EXISTS ix_$i ON $def");

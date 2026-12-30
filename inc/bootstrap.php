@@ -39,6 +39,7 @@ require ROOT . '/inc/messaging.php';
 require ROOT . '/inc/growth.php';
 require ROOT . '/inc/app.php';
 require ROOT . '/inc/delivery.php';
+require ROOT . '/inc/partners.php';
 
 ensure_schema();
 ensure_default_pages();
