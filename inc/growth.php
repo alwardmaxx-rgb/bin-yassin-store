@@ -11,6 +11,7 @@ function session_key(): string
 function on_status_change(int $oid, string $status): void
 {
     order_status_notify($oid, $status);
+    partner_order_changed($oid, $status);
     if ($status === 'delivered') award_points($oid);
     if ($status === 'cancelled') reverse_points($oid);
 }
