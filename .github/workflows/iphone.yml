@@ -1,0 +1,59 @@
+name: تشغيل نسخة الآيفون
+
+# يجهّز ملف تثبيت غير موقّع (IPA)، ويصوّر التطبيق وهو يعمل على محاكي آيفون. لا ينشر شيئاً.
+on:
+  push:
+    branches: [iphone-run]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: app
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  ipa:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter build ios --release --no-codesign
+      - name: ملف التثبيت
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry binyasin-iphone.ipa Payload
+          lipo -info Payload/Runner.app/Runner
+          ls -la binyasin-iphone.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: app/binyasin-iphone.ipa
+
+  simulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: bash tool/iphone_tour.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tour-${{ matrix.os }}
+          path: app/tour
