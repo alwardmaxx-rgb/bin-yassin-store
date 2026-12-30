@@ -174,10 +174,20 @@
   search('', false); render();
 })();
 
-// إظهار إعدادات مزود الرسائل حسب الطريقة المختارة
+// نسخ رابط أو نص
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  const t = document.getElementById(b.dataset.copy), old = b.textContent;
+  try { await navigator.clipboard.writeText(t.value); } catch (x) { t.closest('details')?.setAttribute('open', ''); t.select(); document.execCommand('copy'); }
+  b.textContent = 'تم النسخ ✓';
+  setTimeout(() => { b.textContent = old; }, 1500);
+});
+
+// إظهار الإعدادات حسب الطريقة المختارة (مزود الرسائل، وتطبيقات التوصيل)
 (() => {
-  const m = document.getElementById('sms_mode');
+  const m = document.getElementById('sms_mode') || document.getElementById('dlv_mode');
   if (!m) return;
-  const upd = () => document.querySelectorAll('fieldset[data-mode]').forEach(f => f.hidden = f.dataset.mode !== m.value);
+  const upd = () => document.querySelectorAll('fieldset[data-mode]').forEach(f => f.hidden = !f.dataset.mode.split(' ').includes(m.value));
   m.addEventListener('change', upd); upd();
 })();

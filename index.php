@@ -152,6 +152,7 @@ switch ($page) {
                     $_SESSION['my_orders'][] = $oid;
                     notify_new_order($oid);
                     order_status_notify($oid, 'new');
+                    delivery_auto($oid, true);
                     mark_recovered($oid);
                     unset($_SESSION['otp_ok']);
                     if ($c && (!$c['address'] || !$c['zone_id'])) update('customers', ['address' => $old['address'], 'zone_id' => $s['zone']['id']], (int)$c['id']);

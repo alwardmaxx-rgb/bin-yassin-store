@@ -10,7 +10,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin || /\/(admin|api\.php|cron\.php|install\.php)/.test(url.pathname)) return;
+  if (req.method !== 'GET' || url.origin !== location.origin || /\/(admin|api\.php|cron\.php|install\.php|delivery\.php|delivery-api\.php)/.test(url.pathname)) return;
   // الصفحات: من الشبكة أولاً، وعند انقطاع الإنترنت صفحة بديلة
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).catch(() => caches.match('offline.html')));

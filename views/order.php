@@ -12,6 +12,7 @@
     <div class="panel">
       <h2>الطلب <span class="num"><?= e($o['number']) ?></span> <span class="pill <?= e($o['status']) ?>"><?= e(status_label($o['status'])) ?></span></h2>
       <div class="steps"><?php if ($o['status'] === 'cancelled'): ?><span class="x">تم إلغاء الطلب</span><?php else: foreach ($flow as $i => $st): ?><span class="<?= $idx !== false && $i <= $idx ? 'on' : '' ?>"><?= e(status_label($st)) ?></span><?php endforeach; endif; ?></div>
+      <?php if ($o['status'] === 'shipping' && ($dlv = delivery_of((int)$o['id'])) && $dlv['tracking_url']): ?><p><a class="btn btn-o" target="_blank" rel="noopener noreferrer" href="<?= e($dlv['tracking_url']) ?>">تتبّع المندوب</a></p><?php endif; ?>
       <table class="t"><thead><tr><th>المنتج</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>
         <?php foreach ($items as $i): ?><tr><td><?= e($i['name']) ?><?php if ($i['options']): ?><div class="hint" style="margin:0"><?= e($i['options']) ?></div><?php endif; ?></td><td><?= (int)$i['qty'] ?></td><td><?= $m($i['line_total']) ?></td></tr><?php endforeach; ?>
       </tbody></table>
