@@ -42,6 +42,27 @@ $m = fn($v) => money((int)$v, 'YER');
       <div class="f"><label for="note">ملاحظة داخلية (اختياري)</label><textarea id="note" name="note" style="min-height:70px"></textarea></div>
       <button class="btn btn-o" style="width:100%">حفظ</button>
     </form>
+    <?php if ($dlv || ($dapps && $o['source'] !== 'pos' && $o['delivery_type'] !== 'pickup' && !in_array($o['status'], ['delivered', 'cancelled'], true))): ?>
+    <div class="card" id="dlv"><h2>تطبيق التوصيل<?php if ($dlv): ?> <span class="pill <?= ['error' => 'cancelled', 'failed' => 'cancelled', 'delivered' => 'delivered', 'picked_up' => 'shipping'][$dlv['state']] ?? 'confirmed' ?>"><?= e(DELIVERY_STATES[$dlv['state']]) ?></span><?php endif; ?></h2>
+      <?php if ($dlv): ?>
+      <div><b><?= e($dlv['app']) ?></b><?php if ($dlv['ext_ref']): ?> <span class="hint">رقمه عندهم: <span class="num"><?= e($dlv['ext_ref']) ?></span></span><?php endif; ?></div>
+      <?php if ($dlv['driver_name'] || $dlv['driver_phone']): ?><div>المندوب: <?= e($dlv['driver_name']) ?> <span class="num"><?= e($dlv['driver_phone']) ?></span></div><?php endif; ?>
+      <?php if ($dlv['tracking_url']): ?><div><a style="color:var(--o);font-weight:800" target="_blank" rel="noopener noreferrer" href="<?= e($dlv['tracking_url']) ?>">تتبّع المندوب</a></div><?php endif; ?>
+      <?php if ($dlv['reason']): ?><div class="hint">السبب: <?= e($dlv['reason']) ?></div><?php endif; ?>
+      <?php if ($dlv['last_error']): ?><div class="hint" style="color:var(--err)"><?= e($dlv['last_error']) ?></div><?php endif; ?>
+      <?php endif; ?>
+      <?php if (!in_array($o['status'], ['delivered', 'cancelled'], true) && ($dlv['state'] ?? '') !== 'delivered'): ?>
+      <form method="post" style="margin-top:10px"><?= csrf_field() ?>
+        <?php if ($dlv && in_array($dlv['state'], ['queued', 'error'], true)): ?><button class="btn btn-o btn-s" name="act" value="dlv_retry">إعادة الإرسال</button><?php endif; ?>
+        <?php if ($dlv): ?><button class="btn btn-d btn-s" name="act" value="dlv_cancel" data-confirm="سحب الطلب من <?= e($dlv['app']) ?>؟">سحب الطلب</button><?php endif; ?>
+        <?php if (!$dlv || $dlv['state'] === 'failed'): ?>
+        <div class="f" style="margin-top:8px"><label for="dapp">أرسل الطلب إلى</label><select id="dapp" name="app_id"><?php foreach ($dapps as $da): ?><option value="<?= (int)$da['id'] ?>"><?= e($da['name']) ?></option><?php endforeach; ?></select></div>
+        <button class="btn btn-o" style="width:100%" name="act" value="dlv_assign">إرسال إلى تطبيق التوصيل</button>
+        <?php endif; ?>
+      </form>
+      <?php endif; ?>
+    </div>
+    <?php endif; ?>
     <div class="card"><h2>سجل الطلب</h2><div class="log">
       <?php foreach ($log as $l): ?><div><b><?= e(status_label((string)$l['status'])) ?></b> <?= e($l['note']) ?><small class="num"><?= e(substr($l['created_at'], 0, 16)) ?><?= $l['admin'] ? ' | ' . e($l['admin']) : '' ?></small></div><?php endforeach; ?>
     </div></div>

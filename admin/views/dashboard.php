@@ -5,6 +5,7 @@
   <div class="kpi"><span>مبيعات اليوم</span><b><?= money($todaySales, 'YER') ?></b></div>
   <div class="kpi"><span>مبيعات الشهر</span><b><?= money($monthSales, 'YER') ?></b></div>
   <div class="kpi o"><span>إيصالات بانتظار المراجعة</span><b><?= $review ?></b><a href="<?= aurl('orders', ['review' => 1]) ?>">مراجعة ←</a></div>
+  <?php if ($dlv): ?><div class="kpi<?= $dlv['bad'] ? ' o' : '' ?>"><span>مع تطبيقات التوصيل</span><b><?= $dlv['open'] ?></b><a href="<?= aurl('orders', ['dlv' => $dlv['bad'] ? 'bad' : 'open']) ?>"><?= $dlv['bad'] ? $dlv['bad'] . ' تحتاج تدخلك ←' : 'عرض ←' ?></a></div><?php endif; ?>
   <div class="kpi"><span>العملاء المسجلون</span><b><?= $customers ?></b></div>
 </div>
 <div class="cols">

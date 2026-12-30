@@ -68,6 +68,8 @@ case 'dashboard':
         'newOrders'   => (int)val("SELECT COUNT(*) FROM orders WHERE status = 'new'"),
         'review'      => (int)val("SELECT COUNT(*) FROM orders WHERE payment_status = 'review' AND status <> 'cancelled'"),
         'customers'   => (int)val('SELECT COUNT(*) FROM customers'),
+        'dlv'         => delivery_apps(false) ? ['open' => (int)val("SELECT COUNT(*) FROM deliveries WHERE state IN ('queued', 'sending', 'sent', 'accepted', 'picked_up')"),
+                                                'bad' => (int)val("SELECT COUNT(*) FROM deliveries d JOIN orders o ON o.id = d.order_id WHERE d.state IN ('error', 'failed') AND o.status NOT IN ('delivered', 'cancelled')")] : null,
         'days'        => $days,
         'recent'      => rows('SELECT * FROM orders ORDER BY id DESC LIMIT 8'),
         'lowStock'    => rows('SELECT id, name, stock FROM products WHERE active = 1 AND stock <= ? ORDER BY stock LIMIT 8', [(int)setting('low_stock', '5')]),
@@ -343,6 +345,54 @@ case 'couriers':
         'unsettled' => rows("SELECT o.*, a.name courier FROM orders o JOIN admins a ON a.id = o.courier_id WHERE o.settled = 0 AND o.collected IS NOT NULL ORDER BY o.collected_at DESC LIMIT 100")]);
     break;
 
+/* ================= تطبيقات التوصيل ================= */
+case 'delivery_apps':
+    if (is_post()) {
+        $id = int_in('id');
+        $act = (string)input('act');
+        $cur = $id ? row('SELECT * FROM delivery_apps WHERE id = ?', [$id]) : null;
+        if ($id && !$cur) redirect(aurl('delivery_apps'));
+        if ($act === 'settle' && $cur) {
+            flash('تمت تسوية ' . delivery_settle($id) . ' طلب مع ' . $cur['name'] . '.');
+            redirect(aurl('delivery_apps'));
+        }
+        if ($act === 'key' && $cur) {
+            update('delivery_apps', ['access_key' => delivery_new_key()], $id);
+            flash('تم إنشاء رابط ومفتاح جديدين، والقديم لم يعد يعمل. أرسل الجديد إلى الشركة.');
+            redirect(aurl('delivery_apps', ['edit' => $id]));
+        }
+        if ($act === 'delete' && $cur) {
+            if (val('SELECT COUNT(*) FROM deliveries WHERE app_id = ?', [$id])) { update('delivery_apps', ['active' => 0], $id); flash('للتطبيق طلبات سابقة، فتم إيقافه بدل حذفه.', 'warn'); }
+            else { q('DELETE FROM delivery_apps WHERE id = ?', [$id]); flash('تم الحذف.'); }
+            redirect(aurl('delivery_apps'));
+        }
+        $txt = fn($k, $n = 2000) => mb_substr((string)input($k), 0, $n);
+        $d = ['name' => $txt('name', 100), 'phone' => normalize_phone($txt('phone', 30)), 'mode' => isset(DELIVERY_MODES[input('mode')]) ? input('mode') : 'page',
+              'auto_on' => isset(DELIVERY_AUTO[input('auto_on')]) ? input('auto_on') : 'manual', 'pickup_address' => $txt('pickup_address', 300),
+              'push_url' => $txt('push_url'), 'push_type' => input('push_type') === 'form' ? 'form' : 'json', 'push_headers' => $txt('push_headers'), 'push_body' => $txt('push_body', 5000),
+              'cancel_url' => $txt('cancel_url'), 'status_map' => $txt('status_map'), 'active' => input('active') ? 1 : 0];
+        $err = null;
+        if ($d['name'] === '') $err = 'اكتب اسم التطبيق.';
+        elseif ($d['mode'] === 'push' && !delivery_url_ok($d['push_url'])) $err = 'اكتب رابط استقبال الطلبات من التطبيق، ويبدأ بـ https://';
+        elseif ($d['cancel_url'] !== '' && !delivery_url_ok($d['cancel_url'])) $err = 'رابط الإلغاء يجب أن يبدأ بـ https://';
+        if ($err) {
+            flash($err, 'err');
+            view('delivery_apps', ['title' => 'تطبيقات التوصيل', 'items' => delivery_apps(false), 'edit' => $d + ($cur ?? ['id' => 0])]);
+            break;
+        }
+        if ($id) update('delivery_apps', $d, $id);
+        else $id = insert('delivery_apps', $d + ['access_key' => delivery_new_key(), 'created_at' => now()]);
+        flash('تم الحفظ.');
+        if ($act === 'test') {
+            [$okk, $msg] = $d['mode'] === 'push' ? delivery_test(row('SELECT * FROM delivery_apps WHERE id = ?', [$id])) : [false, 'التجربة لطريقة Webhook فقط.'];
+            flash($okk ? 'وصل الطلب التجريبي إلى التطبيق.' : 'لم يصل الطلب التجريبي: ' . $msg, $okk ? 'ok' : 'err');
+        }
+        redirect(aurl('delivery_apps', ['edit' => $id]));
+    }
+    $ed = int_in('edit') ? row('SELECT * FROM delivery_apps WHERE id = ?', [int_in('edit')]) : null;
+    view('delivery_apps', ['title' => 'تطبيقات التوصيل', 'items' => delivery_apps(false), 'edit' => $ed]);
+    break;
+
 /* ================= السلات المتروكة ================= */
 case 'abandoned':
     if (is_post() && ($id = int_in('id'))) {
@@ -465,6 +515,8 @@ case 'orders':
     if (($st = (string)input('status')) !== '' && isset(ORDER_STATUSES[$st])) { $w[] = 'status = ?'; $p[] = $st; }
     if (($pm = (string)input('payment')) !== '' && isset(PAYMENT_METHODS[$pm])) { $w[] = 'payment = ?'; $p[] = $pm; }
     if (input('review') === '1') $w[] = "payment_status = 'review'";
+    if (input('dlv') === 'open') $w[] = "id IN (SELECT order_id FROM deliveries WHERE state IN ('queued', 'sending', 'sent', 'accepted', 'picked_up'))";
+    if (input('dlv') === 'bad') $w[] = "status NOT IN ('delivered', 'cancelled') AND id IN (SELECT order_id FROM deliveries WHERE state IN ('error', 'failed'))";
     if (($s = (string)input('q')) !== '') { $w[] = '(number LIKE ? OR name LIKE ? OR phone LIKE ?)'; array_push($p, "%$s%", "%$s%", "%$s%"); }
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)input('from'))) { $w[] = 'created_at >= ?'; $p[] = input('from') . ' 00:00:00'; }
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)input('to'))) { $w[] = 'created_at <= ?'; $p[] = input('to') . ' 23:59:59'; }
@@ -491,6 +543,15 @@ case 'orders':
 case 'order':
     $o = row('SELECT * FROM orders WHERE id = ?', [int_in('id')]);
     if (!$o) redirect(aurl('orders'));
+    if (is_post() && ($act = (string)input('act')) !== '') {
+        $oid = (int)$o['id'];
+        $msg = [false, 'إجراء غير معروف.'];
+        if ($act === 'dlv_assign') $msg = delivery_assign($oid, int_in('app_id'), (int)$A['id']);
+        elseif ($act === 'dlv_retry' && ($d = delivery_of($oid))) $msg = delivery_push((int)$d['id']);
+        elseif ($act === 'dlv_cancel') { delivery_unassign($oid, (int)$A['id']); $msg = [true, 'أُلغي إسناد الطلب.']; }
+        flash($msg[1] === 'OK' ? 'وصل الطلب إلى التطبيق.' : $msg[1], $msg[0] ? 'ok' : 'err');
+        redirect(aurl('order', ['id' => $oid]));
+    }
     if (is_post()) {
         $st = (string)input('status');
         $ps = (string)input('payment_status');
@@ -512,12 +573,14 @@ case 'order':
                 $chg['courier_id'] = $cid;
                 if ($cid && in_array($chg['status'] ?? $o['status'], ['new', 'confirmed', 'preparing'], true)) $chg['status'] = 'shipping';
                 $cn = $cid ? val('SELECT name FROM admins WHERE id = ?', [$cid]) : null;
+                if ($cid) delivery_unassign((int)$o['id'], (int)$A['id']);
                 $note = trim($note . ' ' . ($cid ? 'تعيين المندوب: ' . $cn : 'إلغاء تعيين المندوب'));
             }
         }
         if ($chg || $note !== '') {
             if ($chg) update('orders', $chg + ['updated_at' => now()], (int)$o['id']);
             if (isset($chg['status'])) on_status_change((int)$o['id'], $chg['status']);
+            elseif (isset($chg['payment_status'])) delivery_auto((int)$o['id']); // كان ينتظر مراجعة الإيصال
             $txt = [];
             if (isset($chg['status'])) $txt[] = 'الحالة: ' . status_label($chg['status']);
             if (isset($chg['payment_status'])) $txt[] = 'الدفع: ' . PAYMENT_STATUSES[$chg['payment_status']];
@@ -532,6 +595,7 @@ case 'order':
         'log'   => rows('SELECT l.*, a.name admin FROM order_log l LEFT JOIN admins a ON a.id = l.admin_id WHERE order_id = ? ORDER BY l.id DESC', [$o['id']]),
         'cust'  => $o['customer_id'] ? row('SELECT * FROM customers WHERE id = ?', [$o['customer_id']]) : null,
         'couriers' => rows("SELECT id, name FROM admins WHERE role = 'courier' AND active = 1 ORDER BY name"),
+        'dlv' => delivery_of((int)$o['id']), 'dapps' => delivery_apps(),
         'branch' => $o['branch_id'] ? row('SELECT * FROM branches WHERE id = ?', [$o['branch_id']]) : null]);
     break;
 
