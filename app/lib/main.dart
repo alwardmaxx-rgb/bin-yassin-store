@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/api.dart';
 import 'core/app_state.dart';
 import 'core/theme.dart';
-import 'screens/shell.dart';
+import 'screens/intro_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,7 +30,7 @@ class BinYasinApp extends StatelessWidget {
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar')],
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            home: const Shell(),
+            home: const StartScreen(),
           ),
         ),
       );

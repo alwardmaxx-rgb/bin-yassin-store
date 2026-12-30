@@ -23,9 +23,16 @@ class AppState extends ChangeNotifier {
   String coupon = '';
   List<int> favorites = [];
 
+  /// آخر المنتجات التي فتحها الزبون، وكلمات بحثه. تبقى على الجهاز فقط.
+  List<int> viewed = [];
+  List<String> searches = [];
+
   /// طلبات تمت بدون حساب من هذا الجهاز، لمتابعتها لاحقاً.
   List<({String number, String phone})> guestOrders = [];
   ThemeMode themeMode = ThemeMode.system;
+
+  /// شاهد الزبون شرح أول تشغيل أو تخطاه.
+  bool introSeen = false;
   String? _currency;
 
   static Future<AppState> load(Api api) async {
@@ -47,9 +54,12 @@ class AppState extends ChangeNotifier {
     cart = mapList(_json('cart'), CartItem.fromJson);
     coupon = _prefs.getString('coupon') ?? '';
     favorites = [for (final id in _json('favorites') as List? ?? const []) id as int];
+    viewed = [for (final id in _json('viewed') as List? ?? const []) id as int];
+    searches = _prefs.getStringList('searches') ?? [];
     guestOrders = mapList(_json('guest_orders'), (o) => (number: o['number'] as String, phone: o['phone'] as String));
     themeMode = ThemeMode.values.asNameMap()[_prefs.getString('theme')] ?? ThemeMode.system;
     _currency = _prefs.getString('currency');
+    introSeen = _prefs.getBool('intro_seen') ?? false;
     try {
       final c = _json('cache_config') as Json?;
       if (c != null) config = StoreConfig.fromJson(c);
@@ -108,6 +118,12 @@ class AppState extends ChangeNotifier {
   }
 
   /* ---------- العملة والمظهر ---------- */
+
+  void finishIntro() {
+    introSeen = true;
+    _prefs.setBool('intro_seen', true);
+    notifyListeners();
+  }
 
   String get currency => _currency ?? config?.currency ?? 'YER';
 
@@ -202,7 +218,51 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /* ---------- شوهد مؤخراً والبحث ---------- */
+
+  void markViewed(int id) {
+    if (viewed.firstOrNull == id) return;
+    viewed = [id, ...viewed.where((v) => v != id)].take(12).toList();
+    _prefs.setString('viewed', jsonEncode(viewed));
+    notifyListeners();
+  }
+
+  void addSearch(String q) => _saveSearches([q, ...searches.where((s) => s != q)].take(8).toList());
+
+  void clearSearches() => _saveSearches([]);
+
+  void _saveSearches(List<String> list) {
+    searches = list;
+    _prefs.setStringList('searches', list);
+    notifyListeners();
+  }
+
+  /// منتجات بأرقامها، بنفس ترتيبها.
+  Future<List<ProductSummary>> fetchProducts(List<int> ids) async {
+    if (ids.isEmpty) return [];
+    final items = mapList((await api.get('products', {'ids': ids.join(',')}))['items'], ProductSummary.fromJson);
+    return [
+      for (final id in ids) ...items.where((p) => p.id == id),
+    ];
+  }
+
   /* ---------- السلة ---------- */
+
+  /// يضيف أصناف طلب سابق بأسعار اليوم، ويرجع أسماء ما لم يعد متاحاً.
+  Future<List<String>> reorder(OrderDetail o) async {
+    final now = await fetchProducts({for (final i in o.items) ?i.pid}.toList());
+    final missing = <String>[];
+    for (final i in o.items) {
+      final p = now.where((p) => p.id == i.pid).firstOrNull;
+      // منتج صارت له خيارات بعد الطلب يحتاج اختياراً جديداً
+      if (p == null || p.avail < 1 || p.hasOptions != i.vals.isNotEmpty) {
+        missing.add(i.name);
+        continue;
+      }
+      addToCart(CartItem(pid: p.id, vals: [...i.vals]..sort(), qty: i.qty, name: p.name, options: i.options, image: p.image, unit: p.price, avail: p.avail));
+    }
+    return missing;
+  }
 
   int get cartCount => cart.fold(0, (n, i) => n + i.qty);
 

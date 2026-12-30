@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -17,7 +18,12 @@ class ProductScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Loader<ProductDetail>(
-        load: () async => ProductDetail.fromJson(await AppScope.read(context).api.get('product', {'id': '$id'})),
+        load: () async {
+          final app = AppScope.read(context);
+          final d = ProductDetail.fromJson(await app.api.get('product', {'id': '$id'}));
+          app.markViewed(id);
+          return d;
+        },
         placeholder: _Placeholder(preview),
         builder: (_, d) => _ProductView(d),
       ).scaffolded(preview?.name);
@@ -71,6 +77,7 @@ class _ProductViewState extends State<_ProductView> {
       }
     }
     final app = AppScope.read(context);
+    HapticFeedback.lightImpact();
     final warn = app.addToCart(CartItem(
       pid: p.id,
       vals: [for (final v in _chosen.values) v.id]..sort(),

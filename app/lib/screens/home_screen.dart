@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
@@ -33,6 +34,8 @@ class HomeScreen extends StatelessWidget {
           if (d.sale.isNotEmpty) ..._strip('عروض لفترة محدودة', d.sale, () => push(context, const ProductsScreen(title: 'العروض', filter: {'sale': '1'}))),
           if (d.bundles.isNotEmpty) ..._strip('باقات توفّر عليك', d.bundles, () => push(context, const ProductsScreen(title: 'الباقات', filter: {'bundle': '1'}))),
           if (d.featured.isNotEmpty) ..._strip('الأكثر طلباً', d.featured, null),
+          const SliverToBoxAdapter(child: _Viewed()),
+          for (final k in d.picks) ..._strip(k.name, k.items, () => push(context, ProductsScreen(title: k.name, filter: {'c': '${k.id}'}))),
           if (d.latest.isNotEmpty) ...[
             SliverToBoxAdapter(child: SectionTitle('وصل حديثاً', onMore: () => push(context, const ProductsScreen(title: 'كل المنتجات')))),
             SliverPadding(
@@ -50,6 +53,42 @@ class HomeScreen extends StatelessWidget {
         SliverToBoxAdapter(child: SectionTitle(title, onMore: more)),
         SliverToBoxAdapter(child: ProductStrip(items)),
       ];
+}
+
+/// آخر ما شاهده الزبون، ليرجع إليه بضغطة.
+class _Viewed extends StatefulWidget {
+  const _Viewed();
+
+  @override
+  State<_Viewed> createState() => _ViewedState();
+}
+
+class _ViewedState extends State<_Viewed> {
+  List<int> _ids = const [];
+  List<ProductSummary> _items = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final app = AppScope.of(context);
+    if (!identical(app.viewed, _ids)) {
+      _ids = app.viewed;
+      _load(app);
+    }
+  }
+
+  Future<void> _load(AppState app) async {
+    final ids = _ids;
+    try {
+      final items = await app.fetchProducts(ids);
+      if (mounted && identical(ids, _ids)) setState(() => _items = items);
+    } on ApiException {
+      // صف إضافي، فلا نزعج الزبون إن لم يُحمَّل
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _items.isEmpty ? const SizedBox.shrink() : Column(children: [const SectionTitle('شاهدتها مؤخراً'), ProductStrip(_items)]);
 }
 
 /// شريط بحث يفتح شاشة البحث.

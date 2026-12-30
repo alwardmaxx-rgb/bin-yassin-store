@@ -32,10 +32,17 @@ void main() {
     }
 
     await app.main();
-    await waitFor(find.byType(ProductCard), 'منتجات الرئيسية');
+    await waitFor(find.text('اختر منتجك'), 'شرح أول تشغيل');
     // ignore: avoid_print
     print('TOUR-START');
-    await hold(5);
+    for (var i = 0; i < 3; i++) {
+      await hold(4);
+      await t.tap(find.text('التالي'));
+    }
+    await hold(4);
+    await t.tap(find.text('تسوّق كزائر'));
+    await waitFor(find.byType(ProductCard), 'منتجات الرئيسية');
+    await hold(4);
     await t.fling(find.byType(CustomScrollView).first, const Offset(0, -420), 900);
     await hold(4);
 
@@ -49,16 +56,16 @@ void main() {
     await hold(5);
     await t.tap(find.text('أضف للسلة'));
     await hold(4);
-    await t.pageBack();
+    await t.tap(find.byType(BackButton).hitTestable());
     await hold(2);
-    await t.pageBack();
+    await t.tap(find.byType(BackButton).hitTestable());
     await hold(2);
 
     await tab('السلة');
     await hold(2);
     await t.tap(find.text('إتمام الطلب'));
     await hold(6);
-    await t.pageBack();
+    await t.tap(find.byType(BackButton).hitTestable());
     await hold(2);
     await tab('حسابي');
     await hold(2);

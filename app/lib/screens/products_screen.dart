@@ -181,6 +181,12 @@ class _SearchScreenState extends State<SearchScreen> {
     if (mounted && v.trim() != _q) setState(() => _q = v.trim());
   }
 
+  /// نحفظ الكلمة عند تأكيد البحث فقط، لا كل حرف يُكتب.
+  void _submit(String v) {
+    _search(v);
+    if (v.trim().length >= 2) AppScope.read(context).addSearch(v.trim());
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
@@ -192,7 +198,7 @@ class _SearchScreenState extends State<SearchScreen> {
               autofocus: true,
               textInputAction: TextInputAction.search,
               onChanged: _changed,
-              onSubmitted: _search,
+              onSubmitted: _submit,
               decoration: InputDecoration(
                 hintText: 'ابحث باسم المنتج أو الموديل',
                 prefixIcon: const Icon(Icons.search_rounded),
@@ -211,7 +217,32 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
         body: _q.length < 2
-            ? const Message(icon: Icons.search_rounded, title: 'ماذا يحتاج بيتك؟', text: 'اكتب اسم المنتج أو رقم الموديل.')
+            ? _Recent(onPick: (q) {
+                _c.text = q;
+                _search(q);
+              })
             : ProductList(key: ValueKey(_q), filter: {'q': _q}),
       );
+}
+
+/// كلمات البحث السابقة على هذا الجهاز.
+class _Recent extends StatelessWidget {
+  const _Recent({required this.onPick});
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    if (app.searches.isEmpty) return const Message(icon: Icons.search_rounded, title: 'ماذا يحتاج بيتك؟', text: 'اكتب اسم المنتج أو رقم الموديل.');
+    return ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+        child: Row(children: [
+          const Expanded(child: Text('بحثت مؤخراً عن', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+          TextButton(onPressed: app.clearSearches, child: const Text('مسح')),
+        ]),
+      ),
+      for (final q in app.searches) ListTile(leading: const Icon(Icons.history_rounded), title: Text(q), onTap: () => onPick(q)),
+    ]);
+  }
 }
