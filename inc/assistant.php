@@ -9,6 +9,10 @@
 
 // بالترتيب: إن انتهت حصة الأول أو توقف، نجرب الذي بعده
 const SITT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
+// الصور تحتاج نداءين، فنبدأ بالنموذج الأخف حتى لا يطول الانتظار
+const SITT_PHOTO_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'];
+const SITT_CALL_SECONDS = 9;   // بعدها ننتقل إلى النموذج التالي
+const SITT_TOTAL_SECONDS = 26; // أقصى انتظار للرد كله
 
 /** كلمات لها المعنى نفسه عند العملاء وفي أسماء المنتجات */
 const SITT_SYNONYMS = [
@@ -280,8 +284,10 @@ function sitt_prompt(): string
 }
 
 /** نداء واحد لخدمة الذكاء. يرجع المصفوفة المطلوبة أو null عند أي فشل */
-function sitt_gemini(array $contents, ?string &$err = null): ?array
+function sitt_gemini(array $contents, ?string &$err = null, bool $photo = false): ?array
 {
+    static $until = null;
+    $until ??= microtime(true) + SITT_TOTAL_SECONDS; // يشمل كل نداءات الطلب الواحد
     $body = json_encode([
         'systemInstruction' => ['parts' => [['text' => sitt_prompt()]]],
         'contents' => $contents,
@@ -297,11 +303,13 @@ function sitt_gemini(array $contents, ?string &$err = null): ?array
         ],
     ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     $base = getenv('SITT_AI_URL') ?: 'https://generativelanguage.googleapis.com/v1beta/models/'; // المتغير للاختبارات فقط
-    $until = time() + 35;
-    foreach (SITT_MODELS as $model) {
-        if (time() >= $until) break;
+    foreach ($photo ? SITT_PHOTO_MODELS : SITT_MODELS as $model) {
+        $left = (int)floor($until - microtime(true));
+        if ($left < 2) { $err ??= 'انتهى وقت الانتظار'; break; }
+        $t0 = microtime(true);
         [$code, $res] = http_request('POST', $base . $model . ':generateContent', $body,
-            ['Content-Type: application/json', 'x-goog-api-key: ' . trim((string)setting('gemini_key', ''))], 25);
+            ['Content-Type: application/json', 'x-goog-api-key: ' . trim((string)setting('gemini_key', ''))], min($left, SITT_CALL_SECONDS));
+        if (!headers_sent()) header('Server-Timing: ' . $model . ';desc="' . $code . '";dur=' . round((microtime(true) - $t0) * 1000), false); // لقياس السرعة من المتصفح
         $j = json_decode($res, true);
         if ($code === 200) {
             $text = '';
@@ -331,7 +339,8 @@ function sitt_ai(string $text, ?array $photo, array $history): ?array
     };
     $cands = [];
     foreach ($text !== '' ? sitt_search($text, 30) : [] as $p) $cands[(int)$p['id']] = $p;
-    $o = sitt_gemini($turn($cands));
+    $e = null;
+    $o = sitt_gemini($turn($cands), $e, (bool)$photo);
     if (!$o) return null;
     $pick = function (array $o) use (&$cands): array {
         $ids = array_unique(array_filter((array)($o['product_ids'] ?? []), 'is_int'));
@@ -344,7 +353,7 @@ function sitt_ai(string $text, ?array $photo, array $history): ?array
         foreach ($terms as $s) foreach (sitt_search(mb_substr($s, 0, 60), 10) as $p) $new[(int)$p['id']] = $p;
         if (!$new) return ['ما لقيت مثل هذا في المتجر حالياً. راسلنا على الواتساب ونبحث لك عنه.', []];
         $cands = array_slice($new, 0, 45, true);
-        $o2 = sitt_gemini($turn($cands));
+        $o2 = sitt_gemini($turn($cands), $e, (bool)$photo);
         if (!$o2) return ['هذي أقرب المنتجات عندنا لطلبك:', array_slice(array_values($cands), 0, 8)];
         $found = $pick($o2);
         $o = $o2;
