@@ -68,12 +68,12 @@ function send_message(string $phone, string $text, string $kind = 'general', str
     return [$ok, $resp];
 }
 
-function http_request(string $method, string $url, ?string $body, array $headers): array
+function http_request(string $method, string $url, ?string $body, array $headers, int $timeout = 10): array
 {
     if (!preg_match('#^https?://#i', $url)) return [0, 'رابط المزود غير صحيح.'];
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers]);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers]);
         if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
         $res = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -81,7 +81,7 @@ function http_request(string $method, string $url, ?string $body, array $headers
         curl_close($ch);
         return [$code, $res === false ? $err : (string)$res];
     }
-    $ctx = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => $body ?? '', 'timeout' => 10, 'ignore_errors' => true]]);
+    $ctx = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => $body ?? '', 'timeout' => $timeout, 'ignore_errors' => true]]);
     $res = @file_get_contents($url, false, $ctx);
     $code = isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m) ? (int)$m[1] : 0;
     return [$code, $res === false ? 'تعذر الاتصال بالمزود.' : (string)$res];

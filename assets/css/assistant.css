@@ -1,0 +1,72 @@
+/* «ست البيت»: الأيقونة فوق الواتساب، ونافذة المحادثة */
+.sitt-fab{position:fixed;left:13px;bottom:88px;z-index:30;width:68px;height:68px;padding:0;border:3px solid #fff;border-radius:50%;background:#FFB782;cursor:pointer;box-shadow:0 8px 24px rgba(0,23,69,.3);touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 150ms ease}
+.sitt-fab img{display:block;width:100%;height:100%;border-radius:50%}
+.sitt-fab:active{transform:scale(.95)}
+.sitt-tag{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);background:#FC6901;color:#1b0b00;font:800 11.5px/1.5 Cairo,sans-serif;white-space:nowrap;padding:1px 8px;border-radius:9px;border:2px solid #fff}
+.sitt-fab:focus-visible,.sitt button:focus-visible,.sitt a:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+@media (hover:hover){.sitt-fab:hover{transform:translateY(-3px)}}
+
+.sitt{position:fixed;left:18px;bottom:18px;z-index:60;width:430px;height:min(690px,calc(100dvh - 36px));display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 20px 60px rgba(0,23,69,.35);animation:sittIn 180ms ease-out}
+.sitt[hidden],.sitt [hidden]{display:none}
+@keyframes sittIn{from{opacity:0;transform:translateY(14px)}}
+.sitt header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#001745;color:#fff}
+.sitt header img{border-radius:50%;flex:none}
+.sitt header div{flex:1;min-width:0}
+.sitt h2{margin:0;font-size:18px;line-height:1.4;color:#fff}
+.sitt header p{margin:0;font-size:13px;color:#c9d1e6}
+.sitt button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+.sitt-clear{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:18px;font-size:12.5px;font-weight:700;padding:0 12px;min-height:36px}
+.sitt-x{border:0;background:none;width:44px;height:44px;display:grid;place-items:center;margin-left:-8px}
+.sitt svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sitt-x svg{stroke:#fff}
+
+.sitt-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;gap:10px}
+.sitt-log>*{flex:none}
+.sitt-m{max-width:86%;padding:9px 13px;border-radius:16px;font-size:15px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.sitt-m.her{align-self:flex-start;background:var(--soft);border-start-start-radius:4px}
+.sitt-m.me{align-self:flex-end;background:#0a2463;color:#fff;border-end-end-radius:4px}
+.sitt-m.me img{display:block;max-width:170px;max-height:170px;border-radius:10px}
+.sitt-m.me img+span:not(:empty){display:block;margin-top:6px}
+.sitt-wait{display:flex;gap:5px;padding:15px}
+.sitt-wait i{width:8px;height:8px;border-radius:50%;background:var(--mut);animation:sittDot 1s infinite alternate}
+.sitt-wait i:nth-child(2){animation-delay:.2s}.sitt-wait i:nth-child(3){animation-delay:.4s}
+@keyframes sittDot{to{opacity:.25}}
+.sitt-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sitt-p{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sitt-p a{color:inherit;text-decoration:none;display:block;flex:1}
+.sitt-p img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#fff}
+.sitt-p b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.55;padding:7px 10px 0}
+.sitt-p span{display:block;padding:2px 10px 8px;font-weight:900;font-size:14.5px;color:var(--head)}
+.sitt-p s{font-weight:600;font-size:12px;color:var(--mut);margin-inline-start:6px}
+.sitt-p button,.sitt-p .sitt-go{flex:none;margin:0 8px 8px;min-height:40px;border:0;border-radius:10px;background:var(--btn);color:#fff;font-weight:800;font-size:13.5px;display:grid;place-items:center}
+.sitt-p button:disabled{opacity:.7;cursor:default}
+.sitt-p .sitt-out{color:var(--mut);font-size:13px}
+
+.sitt-chips{display:flex;gap:8px;overflow-x:auto;padding:8px 14px;scrollbar-width:none}
+.sitt-chips::-webkit-scrollbar{display:none}
+.sitt-chips button{flex:none;border:1.5px solid var(--line2,var(--line));background:var(--surface);color:var(--ink);border-radius:20px;padding:0 14px;min-height:38px;font-size:13.5px;font-weight:700}
+.sitt-form{padding:8px 14px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--surface);margin:0}
+.sitt-row{display:flex;gap:8px}
+.sitt-row input[type=text]{flex:1;min-width:0;border-radius:24px;min-height:46px;padding:8px 16px}
+.sitt-send{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:#FC6901;color:#1b0b00;display:grid;place-items:center}
+.sitt-send svg{fill:currentColor;stroke:none;transform:scaleX(-1)}
+.sitt-tools{display:flex;gap:8px;margin-top:8px}
+.sitt-tools:not(:has(button:not([hidden]))){display:none}
+.sitt-tools button{flex:1;min-height:44px;border:0;border-radius:14px;background:var(--soft);color:var(--ink);font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;gap:7px}
+.sitt-tools button.on{background:#c62828;color:#fff}
+.sitt-note{margin:7px 0 0;font-size:11.5px;line-height:1.6;color:var(--mut)}
+.sitt-note a{color:inherit;font-weight:800;text-decoration:underline}
+.sitt-cam{position:absolute;inset:0;background:#000;display:flex;flex-direction:column}
+.sitt-cam video{flex:1;min-height:0;width:100%;object-fit:contain}
+.sitt-cam div{display:flex;gap:10px;padding:14px}
+.sitt-cam button{flex:1;min-height:48px;border:0;border-radius:14px;font-weight:800;font-size:15px;background:#fff;color:#0D1530}
+.sitt-cam #sittSnap{background:#FC6901;color:#1b0b00}
+
+@media (max-width:720px){
+  .sitt-fab{left:9px;bottom:calc(146px + env(safe-area-inset-bottom));width:62px;height:62px}
+  .sitt{inset:0;width:auto;height:100dvh;border:0;border-radius:0}
+  .sitt header{padding-top:calc(10px + env(safe-area-inset-top))}
+  html.sitt-open,html.sitt-open body{overflow:hidden}
+}
+@media (prefers-reduced-motion:reduce){.sitt,.sitt-wait i{animation:none}.sitt-fab,.sitt-fab:hover{transition:none;transform:none}}
+@media print{.sitt,.sitt-fab{display:none}}

@@ -59,6 +59,15 @@ $defOn = ['new' => '1', 'confirmed' => '0', 'preparing' => '0', 'shipping' => '1
   </div>
  </div>
  <div>
+  <div class="card" id="sitt"><h2>المساعد الذكي «ست البيت»</h2>
+    <label class="chk"><input type="checkbox" name="sitt_on" value="1" <?= $on('sitt_on', '1') ?>> أظهر ست البيت في المتجر</label>
+    <p class="hint">البحث بالكتابة والصوت يعمل بدون مفتاح. البحث بالصور والكاميرا وفهم الكلام الحر يحتاج مفتاح Google Gemini، وله خطة مجانية.</p>
+    <div class="f"><label for="gemini_key">مفتاح Gemini</label><input id="gemini_key" type="password" name="gemini_key" value="<?= $s('gemini_key') ?>" dir="ltr" autocomplete="off">
+      <div class="hint">أنشئه من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> والصقه هنا. في الخطة المجانية قد تستخدم Google الرسائل والصور لتحسين خدماتها.</div></div>
+    <div class="f"><label for="sitt_daily">أقصى عدد رسائل ذكية في اليوم</label><input id="sitt_daily" type="number" min="1" name="sitt_daily" value="<?= $s('sitt_daily', '300') ?>">
+      <div class="hint">بعده تكمل ست البيت بالبحث العادي حتى اليوم التالي.</div></div>
+    <button class="btn btn-g btn-s" name="act" value="test_ai">احفظ وجرّب المفتاح</button>
+  </div>
   <div class="card"><h2>رمز التحقق عند الطلب (OTP)</h2>
     <label class="chk"><input type="checkbox" name="otp_enabled" value="1" <?= $on('otp_enabled') ?>> اطلب رمز تحقق من جوال العميل قبل تأكيد الطلب</label>
     <p class="hint">يقلل الطلبات الوهمية والأرقام الخاطئة. يعمل فقط عندما يكون مزود الرسائل مفعّلاً.</p>

@@ -327,6 +327,10 @@ switch ($page) {
         echo json_encode(['ok' => $okk, 'msg' => $okk ? 'أرسلنا رمزاً من 4 أرقام إلى جوالك.' : $er], JSON_UNESCAPED_UNICODE);
         exit;
 
+    /* ---------- مساعد التسوق «ست البيت» ---------- */
+    case 'assistant':
+        sitt_handle();
+
     case 'page':
         $pgx = row('SELECT * FROM pages WHERE slug = ? AND active = 1', [(string)input('s')]);
         if (!$pgx) { http_response_code(404); render('404', ['title' => 'الصفحة غير موجودة']); break; }
