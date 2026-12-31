@@ -25,7 +25,7 @@ function product_seo(array $p): array
 {
     $store = setting('store_name', 'بن ياسين');
     $desc = trim(preg_replace('/\s+/u', ' ', (string)$p['description']));
-    $md = $p['name'] . ' بسعر ' . money(effective_price($p), 'YER') . ' من ' . $store . ' في اليمن.' . ($desc !== '' ? ' ' . $desc : ' ' . setting('topbar_text', 'توصيل لجميع المحافظات | الدفع عند الاستلام'));
+    $md = $p['name'] . (effective_price($p) > 0 ? ' بسعر ' . money(effective_price($p), 'YER') : '') . ' من ' . $store . ' في اليمن.' . ($desc !== '' ? ' ' . $desc : ' ' . setting('topbar_text', 'توصيل لجميع المحافظات | الدفع عند الاستلام'));
     $md = mb_strimwidth($md, 0, 170, '…');
     $imgs = array_map(fn($i) => abs_url(upload_url($i['path'])), product_images((int)$p['id']));
     $price = effective_price($p);
@@ -38,13 +38,14 @@ function product_seo(array $p): array
             'itemCondition' => 'https://schema.org/NewCondition', 'seller' => ['@id' => site_url('/#store')],
         ],
     ];
+    if ($price < 1) unset($ld['offers']); // صنف بلا سعر: لا نعلن سعراً صفراً
     if ($imgs) $ld['image'] = $imgs;
     $rt = product_rating((int)$p['id']);
     if ($rt['count']) $ld['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => (string)$rt['avg'], 'reviewCount' => (string)$rt['count']];
-    if (on_sale($p) && !empty($p['sale_ends'])) $ld['offers']['priceValidUntil'] = substr($p['sale_ends'], 0, 10);
+    if (isset($ld['offers']) && on_sale($p) && !empty($p['sale_ends'])) $ld['offers']['priceValidUntil'] = substr($p['sale_ends'], 0, 10);
     $cat = $p['category_id'] ? row('SELECT id, name FROM categories WHERE id = ? AND active = 1', [$p['category_id']]) : null;
     $trail = $cat ? [[$cat['name'], url('shop', ['c' => $cat['id']])]] : [];
-    return ['seo_title' => 'سعر ' . $p['name'] . ' في اليمن | ' . $store, 'meta_desc' => $md, 'og_image' => $imgs[0] ?? null,
+    return ['seo_title' => ($price > 0 ? 'سعر ' : '') . $p['name'] . ' في اليمن | ' . $store, 'meta_desc' => $md, 'og_image' => $imgs[0] ?? null,
         'canonical' => url('product', ['id' => $p['id']]),
         'jsonld' => [$ld, store_ld(), breadcrumb_ld(array_merge($trail, [[$p['name'], url('product', ['id' => $p['id']])]]))]];
 }
@@ -58,7 +59,10 @@ function seo_place(): string
 
 function seo_home_title(): string
 {
-    return trim((string)setting('seo_title', '')) ?: setting('store_name', 'بن ياسين') . ' | متجر أدوات منزلية ومطبخ في ' . seo_place();
+    if (($t = trim((string)setting('seo_title', ''))) !== '') return $t;
+    $tag = trim((string)setting('tagline', ''));
+    if (mb_strpos($tag, 'منزلي') !== false) return setting('store_name', 'بن ياسين') . ' | ' . $tag . (mb_strpos($tag, 'اليمن') === false ? ' في ' . seo_place() : '');
+    return setting('store_name', 'بن ياسين') . ' | متجر أدوات منزلية ومطبخ في ' . seo_place();
 }
 
 /** وصف الرئيسية: ما كتبه صاحب المتجر، ومع النص الافتراضي نذكر المكان أيضاً */
@@ -125,7 +129,7 @@ function category_intro(array $cat): string
     $pr = array_map('effective_price', rows('SELECT price, sale_price, sale_ends FROM products WHERE active = 1 AND price > 0 AND category_id = ?', [$cat['id']]));
     if (!$pr) return '';
     $n = count($pr);
-    $txt = $cat['name'] . ' من ' . setting('store_name', 'بن ياسين') . ' في ' . seo_place() . ': ' . ($n > 10 ? "$n منتجاً" : ($n > 2 ? "$n منتجات" : ($n === 2 ? 'منتجان' : 'منتج واحد')));
+    $txt = $cat['name'] . ' من ' . setting('store_name', 'بن ياسين') . ' في ' . seo_place() . ': ' . ($n === 1 ? 'منتج واحد' : ($n === 2 ? 'منتجان' : $n . ($n % 100 > 10 ? ' منتجاً' : ($n % 100 > 2 ? ' منتجات' : ' منتج'))));
     return $txt . (min($pr) === max($pr) ? ' بسعر ' . money(min($pr), 'YER') : ' بأسعار من ' . money(min($pr), 'YER') . ' إلى ' . money(max($pr), 'YER')) . '. ' . str_replace(' | ', '، ', (string)setting('topbar_text', 'توصيل لجميع المحافظات | الدفع عند الاستلام')) . '.';
 }
 

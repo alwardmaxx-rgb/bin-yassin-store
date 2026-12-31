@@ -79,6 +79,13 @@ try:
     ok('product title and description', 'سعر مقلاة' in title(h) and '9,500' in tag(h, r'name="description" content="([^"]*)"'))
     ok('product by slug canonical is id', canon(get('/index.php?p=product&s=' + urllib.parse.quote(one('select slug from products where id=?', pid)))) == f'/index.php?p=product&id={pid}')
 
+    c.execute("insert into products (category_id,name,slug,price,stock,active) values (null,'صنف بلا سعر','nop',0,1,1)")
+    h = get('/index.php?p=product&s=nop')
+    ok('no zero price announced', 'offers' not in lds(h)['Product'] and 'سعر صنف' not in title(h) and 'بسعر' not in tag(h, r'name="description" content="([^"]*)"'))
+    c.execute("update settings set v='للأدوات المنزلية بسعر الجملة' where k='tagline'")
+    if not c.execute("select 1 from settings where k='tagline'").fetchone(): c.execute("insert into settings values ('tagline','للأدوات المنزلية بسعر الجملة')")
+    ok('owner tagline kept in home title', title(get('/')) == 'بن ياسين | للأدوات المنزلية بسعر الجملة في صنعاء واليمن', title(get('/')))
+
     # الأقسام والبحث
     cid = one("select id from categories where name='أدوات المطبخ'")
     h = get(f'/index.php?p=shop&c={cid}&sort=price_asc')
