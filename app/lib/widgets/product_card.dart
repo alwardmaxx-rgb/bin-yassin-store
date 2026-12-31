@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
@@ -19,6 +20,7 @@ class ProductCard extends StatelessWidget {
       return;
     }
     final app = AppScope.read(context);
+    HapticFeedback.lightImpact();
     final warn = app.addToCart(CartItem(pid: p.id, vals: const [], qty: 1, name: p.name, options: '', image: p.image, unit: p.price, avail: p.avail));
     snack(context, warn ?? 'أُضيف إلى السلة');
   }

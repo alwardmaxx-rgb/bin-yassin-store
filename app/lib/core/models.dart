@@ -115,11 +115,15 @@ class HomeData {
         sale = mapList(j['sale'], ProductSummary.fromJson),
         bundles = mapList(j['bundles'], ProductSummary.fromJson),
         featured = mapList(j['featured'], ProductSummary.fromJson),
-        latest = mapList(j['latest'], ProductSummary.fromJson);
+        latest = mapList(j['latest'], ProductSummary.fromJson),
+        picks = mapList(j['picks'], (p) => (id: p['id'] as int, name: p['name'] as String, items: mapList(p['items'], ProductSummary.fromJson)));
   final Json hero;
   final Json? promo;
   final List<Category> categories;
   final List<ProductSummary> sale, bundles, featured, latest;
+
+  /// منتجات مصوّرة ومتوفرة من كل قسم.
+  final List<({int id, String name, List<ProductSummary> items})> picks;
 }
 
 class StoreConfig {
@@ -237,6 +241,24 @@ class OrderBrief {
   final double rate;
 }
 
+class OrderItem {
+  OrderItem.fromJson(Json j)
+      : name = fixModels(j['name'] as String),
+        options = j['options'] as String,
+        qty = j['qty'] as int,
+        total = j['total'] as int,
+        pid = j['pid'] as int?,
+        vals = [for (final v in j['vals'] as List? ?? const []) v as int],
+        canReview = j['can_review'] == true;
+  final String name, options;
+  final int qty, total;
+
+  /// null إذا حُذف المنتج من المتجر.
+  final int? pid;
+  final List<int> vals;
+  final bool canReview;
+}
+
 class OrderDetail extends OrderBrief {
   OrderDetail.fromJson(super.j)
       : subtotal = j['subtotal'] as int,
@@ -250,11 +272,11 @@ class OrderDetail extends OrderBrief {
         phone = j['phone'] as String,
         zone = j['zone'] as String,
         address = j['address'] as String,
-        items = mapList(j['items'], (i) => (name: fixModels(i['name'] as String), options: i['options'] as String, qty: i['qty'] as int, total: i['total'] as int)),
+        items = mapList(j['items'], OrderItem.fromJson),
         whatsappUrl = j['whatsapp_url'] as String?,
         super.fromJson();
   final int subtotal, discount, pointsDiscount, fee;
   final String payment, paymentLabel, paymentStatus, name, phone, zone, address;
-  final List<({String name, String options, int qty, int total})> items;
+  final List<OrderItem> items;
   final String? whatsappUrl;
 }

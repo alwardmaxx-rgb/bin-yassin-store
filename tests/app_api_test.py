@@ -113,6 +113,23 @@ try:
     ok('track by phone', api('track', {'number': r['order']['number'].lower(), 'phone': '777111222'})['order']['items'])
     ok('track wrong phone', api('track', {'number': r['order']['number'], 'phone': '777000000'})['_code'] == 404)
 
+    # إعادة الطلب والتقييم
+    num = r['order']['number']
+    it = {i['pid']: i for i in r['order']['items']}
+    ok('order items can be reordered', it[pan]['vals'] == [v28['id']] and it[towel]['vals'] == [] and not it[pan]['can_review'], it)
+    rv = {'number': num, 'phone': '777111222', 'product_id': pan, 'rating': 5, 'body': 'ممتاز'}
+    ok('review before delivery blocked', api('review', rv)['_code'] == 422)
+    c.execute("update orders set status='delivered' where number=?", (num,))
+    ok('review needs matching phone', api('review', {**rv, 'phone': '777000000'})['_code'] == 404 and api('review', {**rv, 'phone': ''})['_code'] == 404)
+    ok('review needs stars and bought product', api('review', {**rv, 'rating': 9})['_code'] == 422 and api('review', {**rv, 'product_id': pot})['_code'] == 422)
+    rr = api('review', rv)
+    ok('review saved for approval', rr['ok'] and one('select rating, body, approved from reviews order by id desc limit 1') == (5, 'ممتاز', 0) and not [i for i in rr['order']['items'] if i['pid'] == pan][0]['can_review'], rr)
+    ok('review once per product', api('review', rv)['_code'] == 422)
+    c.execute("update orders set status='new' where number=?", (num,))
+
+    # مختارات الرئيسية
+    ok('home picks have images and stock', all(len(k['items']) >= 3 and all(i['image'] and i['avail'] > 0 for i in k['items']) for k in api('home')['picks']))
+
     # الدفع بالتحويل
     png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
     tr = {**base, 'payment': 'transfer', 'expected_total': qt['total']}

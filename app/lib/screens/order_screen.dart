@@ -34,10 +34,42 @@ class OrderScreen extends StatelessWidget {
       );
 }
 
-class _OrderView extends StatelessWidget {
+class _OrderView extends StatefulWidget {
   const _OrderView(this.o, {required this.isNew});
   final OrderDetail o;
   final bool isNew;
+
+  @override
+  State<_OrderView> createState() => _OrderViewState();
+}
+
+class _OrderViewState extends State<_OrderView> {
+  late OrderDetail o = widget.o;
+  bool get isNew => widget.isNew;
+
+  @override
+  void didUpdateWidget(_OrderView old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.o, widget.o)) o = widget.o;
+  }
+
+  Future<void> _reorder() async {
+    final missing = await AppScope.read(context).reorder(o);
+    if (!mounted) return;
+    if (missing.length == o.items.length) {
+      snack(context, 'أصناف هذا الطلب غير متوفرة حالياً.');
+      return;
+    }
+    Shell.open(context, Shell.cart);
+    snack(context, missing.isEmpty ? 'أضفنا أصناف الطلب إلى السلة بأسعار اليوم.' : 'أضفنا المتوفر إلى السلة. غير متوفر حالياً: ${missing.join('، ')}');
+  }
+
+  Future<void> _review(OrderItem i) async {
+    final updated = await showModalBottomSheet<OrderDetail>(context: context, isScrollControlled: true, builder: (_) => _ReviewSheet(o, i));
+    if (updated == null || !mounted) return;
+    setState(() => o = updated);
+    snack(context, 'شكراً لتقييمك! سيظهر بعد مراجعته.');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +145,24 @@ class _OrderView extends StatelessWidget {
         title: 'التفاصيل',
         child: Text('الدفع: ${o.paymentLabel} (${o.paymentStatus})\nالاسم: ${o.name}\nالجوال: ${o.phone}\nالعنوان: ${o.zone}، ${o.address}\nالتاريخ: ${o.createdAt}', style: const TextStyle(height: 2)),
       ),
+      if (o.items.any((i) => i.canReview)) ...[
+        const SizedBox(height: 12),
+        Panel(
+          title: 'كيف كانت المنتجات؟',
+          child: Column(children: [
+            for (final i in o.items.where((i) => i.canReview))
+              Row(children: [
+                Expanded(child: Text(i.name, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                TextButton.icon(onPressed: () => _review(i), icon: const Icon(Icons.star_outline_rounded), label: const Text('قيّم')),
+              ]),
+          ]),
+        ),
+      ],
       const SizedBox(height: 16),
+      if (!isNew && o.items.any((i) => i.pid != null)) ...[
+        BusyButton(label: 'اطلب مرة أخرى', icon: Icons.replay_rounded, style: ctaStyle, onPressed: _reorder),
+        const SizedBox(height: 10),
+      ],
       OutlinedButton.icon(onPressed: () => openWhatsApp(context, 'استفسار عن الطلب ${o.number}'), icon: const Icon(Icons.chat_outlined), label: const Text('استفسر عن الطلب')),
       if (isNew) TextButton(onPressed: () => Shell.open(context, Shell.home), child: const Text('متابعة التسوق')),
     ]);
@@ -142,4 +191,65 @@ class _Steps extends StatelessWidget {
         ),
     ]);
   }
+}
+
+class _ReviewSheet extends StatefulWidget {
+  const _ReviewSheet(this.order, this.item);
+  final OrderDetail order;
+  final OrderItem item;
+
+  @override
+  State<_ReviewSheet> createState() => _ReviewSheetState();
+}
+
+class _ReviewSheetState extends State<_ReviewSheet> {
+  final _body = TextEditingController();
+  int _stars = 0;
+  String? _error;
+
+  @override
+  void dispose() {
+    _body.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_stars == 0) {
+      setState(() => _error = 'اختر عدد النجوم.');
+      return;
+    }
+    try {
+      final j = await AppScope.read(context).api.post('review', {'number': widget.order.number, 'phone': widget.order.phone, 'product_id': widget.item.pid, 'rating': _stars, 'body': _body.text.trim()});
+      if (mounted) Navigator.pop(context, OrderDetail.fromJson(j['order'] as Json));
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(widget.item.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var i = 1; i <= 5; i++)
+                IconButton(
+                  tooltip: '$i من 5',
+                  isSelected: i <= _stars,
+                  onPressed: () => setState(() {
+                    _stars = i;
+                    _error = null;
+                  }),
+                  icon: Icon(i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded, size: 36, color: orange),
+                ),
+            ]),
+            const SizedBox(height: 8),
+            TextField(controller: _body, maxLines: 3, maxLength: 1000, decoration: const InputDecoration(labelText: 'رأيك في المنتج (اختياري)')),
+            if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+            BusyButton(label: 'إرسال التقييم', style: ctaStyle, onPressed: _send),
+          ]),
+        ),
+      );
 }

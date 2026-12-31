@@ -92,6 +92,33 @@ function customer_out(array $c): array
         'zone_id' => $c['zone_id'] ? (int)$c['zone_id'] : null, 'points' => points_on() ? (int)$c['points'] : null];
 }
 
+/** أصناف الطلب مع ما يلزم لإعادة طلبها أو تقييمها */
+function order_items_out(array $o): array
+{
+    $done = $o['status'] === 'delivered' ? array_map('intval', array_column(rows('SELECT product_id FROM reviews WHERE order_id = ?', [$o['id']]), 'product_id')) : [];
+    return array_map(fn($i) => [
+        'name' => $i['name'], 'options' => (string)$i['options'], 'qty' => (int)$i['qty'], 'total' => (int)$i['line_total'],
+        'pid' => $i['product_id'] ? (int)$i['product_id'] : null, 'vals' => array_map('intval', array_values(array_filter(explode(',', (string)$i['option_ids'])))),
+        'can_review' => $o['status'] === 'delivered' && $i['product_id'] && !in_array((int)$i['product_id'], $done, true),
+    ], rows('SELECT name, options, option_ids, product_id, qty, line_total FROM order_items WHERE order_id = ? ORDER BY id', [$o['id']]));
+}
+
+/** مختارات لها صور ومتوفرة من كل قسم، حتى تبدأ الرئيسية بمنتجات يراها الزبون */
+function home_picks(array $categories): array
+{
+    $by = [];
+    foreach (rows('SELECT p.*, i.path AS image FROM product_images i JOIN products p ON p.id = i.product_id WHERE p.active = 1 ORDER BY p.id DESC, i.sort, i.id') as $p) {
+        $by[(int)$p['category_id']][(int)$p['id']] ??= $p;
+    }
+    $out = [];
+    foreach ($categories as $c) {
+        $list = array_filter($by[(int)$c['id']] ?? [], fn($p) => sellable($p) > 0);
+        if (count($list) >= 3) $out[] = ['id' => (int)$c['id'], 'name' => $c['name'], 'items' => product_cards(array_slice(array_values($list), 0, 8))];
+        if (count($out) === 5) break;
+    }
+    return $out;
+}
+
 function order_out(array $o): array
 {
     return [
@@ -101,8 +128,7 @@ function order_out(array $o): array
         'payment' => $o['payment'], 'payment_label' => PAYMENT_METHODS[$o['payment']] ?? $o['payment'],
         'payment_status_label' => PAYMENT_STATUSES[$o['payment_status']] ?? '',
         'name' => $o['name'], 'phone' => $o['phone'], 'zone' => (string)$o['zone_name'], 'address' => (string)$o['address'],
-        'items' => array_map(fn($i) => ['name' => $i['name'], 'options' => (string)$i['options'], 'qty' => (int)$i['qty'], 'total' => (int)$i['line_total']],
-            rows('SELECT name, options, qty, line_total FROM order_items WHERE order_id = ? ORDER BY id', [$o['id']])),
+        'items' => order_items_out($o),
         'whatsapp_url' => $o['payment'] === 'whatsapp' ? wa_link(order_wa_text($o)) : null,
     ];
 }
@@ -223,6 +249,7 @@ switch ((string)($_GET['r'] ?? '')) {
             'categories' => array_values(array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name'], 'count' => (int)$c['n']], array_filter(categories(), fn($c) => (int)$c['n'] > 0))),
             'sale' => product_cards(list_products(['sale' => 1], 10)), 'bundles' => product_cards(list_products(['bundle' => 1], 10)),
             'featured' => product_cards(list_products(['featured' => 1], 10)), 'latest' => product_cards(list_products([], 12)),
+            'picks' => home_picks(categories()),
         ]);
 
     case 'products':
@@ -349,6 +376,23 @@ switch ((string)($_GET['r'] ?? '')) {
         $ph = normalize_phone(body('phone', 30));
         $o = $ph !== '' ? row('SELECT * FROM orders WHERE number = ? AND phone = ?', [mb_strtoupper(body('number', 30)), $ph]) : null;
         $o ? out(['ok' => true, 'order' => order_out($o)]) : fail('لم نجد طلباً بهذه البيانات.', 404);
+
+    case 'review':
+        need_post();
+        if (hit_limit('review:' . client_ip(), 30, 3600)) fail('محاولات كثيرة، حاول بعد قليل.', 429);
+        // صاحب الحساب برمز دخوله، والزائر برقم الجوال المكتوب في الطلب
+        $c = customer();
+        $ph = normalize_phone(body('phone', 30));
+        $o = row('SELECT * FROM orders WHERE number = ?', [mb_strtoupper(body('number', 30))]);
+        if (!$o || !(($c && (int)$o['customer_id'] === (int)$c['id']) || ($ph !== '' && $ph === $o['phone']))) fail('لم نجد طلباً بهذه البيانات.', 404);
+        $pid = (int)body('product_id');
+        $rating = (int)body('rating');
+        if ($o['status'] !== 'delivered' || !row('SELECT id FROM order_items WHERE order_id = ? AND product_id = ?', [$o['id'], $pid])) fail('يمكنك التقييم بعد استلام المنتج.');
+        if ($rating < 1 || $rating > 5) fail('اختر عدد النجوم.');
+        if (row('SELECT id FROM reviews WHERE order_id = ? AND product_id = ?', [$o['id'], $pid])) fail('قيّمت هذا المنتج مسبقاً، شكراً لك.');
+        insert('reviews', ['product_id' => $pid, 'order_id' => $o['id'], 'customer_id' => $o['customer_id'], 'name' => mb_substr($o['name'], 0, 60),
+            'rating' => $rating, 'body' => body('body', 1000), 'photo' => null, 'approved' => setting('reviews_auto', '0') === '1' ? 1 : 0, 'created_at' => now()]);
+        out(['ok' => true, 'order' => order_out($o)]);
 
     /* ---------- الحساب ---------- */
     case 'register':

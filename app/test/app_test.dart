@@ -4,6 +4,8 @@ import 'package:binyasin/core/api.dart';
 import 'package:binyasin/core/app_state.dart';
 import 'package:binyasin/core/models.dart';
 import 'package:binyasin/main.dart';
+import 'package:binyasin/screens/home_screen.dart';
+import 'package:binyasin/screens/order_screen.dart';
 import 'package:binyasin/widgets/common.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -212,6 +214,63 @@ void main() {
     expect(app.money(14000, currency: 'SAR', rate: 140), '100.00 ر.س');
     expect(PhoneField.clean('٧٧٧ ١١١-٢٢٢'), '777111222');
     expect(fixModels('صحن 690-9'), 'صحن \u2066690-9\u2069');
+  });
+
+  testWidgets('اطلب مرة أخرى: يضيف المتوفر بسعر اليوم وينبّه لغيره، والتقييم يُرسل', (t) async {
+    final s = FakeStore();
+    Json order(bool review) => {
+          ...(s.reply('order', {})['order'] as Json), 'status': 'delivered',
+          'items': [
+            {'name': 'قدر', 'options': '', 'qty': 2, 'total': 1600, 'pid': 1, 'vals': <int>[], 'can_review': review},
+            {'name': 'صحن قديم', 'options': '', 'qty': 1, 'total': 500, 'pid': 9, 'vals': <int>[], 'can_review': false},
+          ],
+        };
+    s.overrides['track'] = (_) => (200, {'order': order(true)});
+    s.overrides['review'] = (_) => (200, {'order': order(false)});
+    s.overrides['products'] = (_) => (200, {'items': [product(1, price: 900)]});
+    final app = await start(t, s);
+    push(t.element(find.byType(NavigationBar)), const OrderScreen('BY-1', phone: '777111222'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('قيّم'), 200, scrollable: find.byType(Scrollable).last);
+    await t.tap(find.text('قيّم'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('إرسال التقييم'));
+    await t.pumpAndSettle();
+    expect(find.text('اختر عدد النجوم.'), findsOneWidget);
+    await t.tap(find.byTooltip('4 من 5'));
+    await t.pump();
+    await t.tap(find.text('إرسال التقييم'));
+    await t.pumpAndSettle();
+    expect((s.sent('review').single['rating'], s.sent('review').single['product_id']), (4, 1));
+    expect(find.text('قيّم'), findsNothing);
+    await t.pumpAndSettle(const Duration(seconds: 5));
+    await t.scrollUntilVisible(find.text('اطلب مرة أخرى'), 200, scrollable: find.byType(Scrollable).last);
+    await t.tap(find.text('اطلب مرة أخرى'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect((app.cart.single.pid, app.cart.single.qty, app.cart.single.unit), (1, 2, 900));
+    await t.pump(const Duration(milliseconds: 700));
+    expect(find.textContaining('غير متوفر حالياً: صحن قديم'), findsOneWidget);
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('شاهدتها مؤخراً وسجل البحث يُحفظان', (t) async {
+    final s = FakeStore();
+    s.overrides['products'] = (b) => (200, {'items': [if (b['ids'] != null) product(7, name: 'خلاط')], 'page': 1, 'pages': 1, 'total': 0});
+    final app = await start(t, s);
+    app.markViewed(7);
+    await t.pumpAndSettle();
+    expect(find.text('شاهدتها مؤخراً'), findsOneWidget);
+    await t.tap(find.byType(SearchPill));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'خلاط');
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await t.pumpAndSettle();
+    expect(app.searches, ['خلاط']);
+    await t.tap(find.byTooltip('مسح'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpAndSettle();
+    expect(find.text('بحثت مؤخراً عن'), findsOneWidget);
   });
 
   for (final (size, text) in [(const Size(320, 568), 1.0), (const Size(360, 740), 2.0), (const Size(820, 1180), 1.0)]) {
