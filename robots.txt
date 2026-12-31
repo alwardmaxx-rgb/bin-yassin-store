@@ -1,3 +1,4 @@
+# محركات البحث ومواقع الذكاء (جوجل وBing وChatGPT وClaude وPerplexity) كلها مسموح لها بقراءة المتجر
 User-agent: *
 Disallow: /admin/
 Disallow: /install.php
@@ -6,5 +7,6 @@ Disallow: /index.php?p=cart
 Disallow: /index.php?p=checkout
 Disallow: /index.php?p=account
 Disallow: /index.php?p=order
+Disallow: /*?cur=
 
 Sitemap: https://binyasinhome.com/sitemap.php

@@ -9,7 +9,7 @@
         <a class="btn btn-ghost" href="<?= url('shop', ['sale' => 1]) ?>">شوف العروض</a>
       </div>
     </div>
-    <div class="hero-art" aria-hidden="true"><span class="disc"></span><span class="slash"></span><span class="slash2"></span><img src="<?= asset('assets/img/logo-dark.png') ?>" alt=""><div class="stage" data-three="<?= e(asset('assets/vendor/three.module.min.js')) ?>"></div></div>
+    <div class="hero-art" aria-hidden="true"><span class="disc"></span><span class="slash"></span><span class="slash2"></span><img src="<?= asset('assets/img/logo-dark-md.webp') ?>" alt=""><div class="stage" data-three="<?= e(asset('assets/vendor/three.module.min.js')) ?>"></div></div>
   </div>
 </section>
 <div class="perks"><div class="wrap">
@@ -58,6 +58,12 @@
   <?php $list = $featured ?: $latest; if (count($list) > 4) $list = array_slice($list, 0, intdiv(count($list), 4) * 4); if ($list): ?>
   <div class="grid"><?php foreach ($list as $p) require __DIR__ . '/_card.php'; ?></div>
   <?php else: ?><div class="empty"><b>لا توجد منتجات بعد</b>أضف منتجاتك من لوحة التحكم.</div><?php endif; ?>
+</div></section>
+<section class="blk" style="padding-top:0" id="about-store"><div class="wrap">
+  <div class="sh"><h2>عن متجر <?= e(setting('store_name', 'بن ياسين')) ?></h2><a href="<?= url('contact') ?>">تواصل معنا ←</a></div>
+  <div class="facts"><?php foreach ($facts as $fc): ?>
+    <div class="panel"><h3><?= e($fc[0]) ?></h3><p><?= e($fc[1]) ?><?php if (!empty($fc[2])): ?> <a href="<?= e($fc[2]) ?>">التفاصيل</a><?php endif; ?></p></div>
+  <?php endforeach; ?></div>
 </div></section>
 <script type="module" src="<?= asset('assets/js/hero3d.js') ?>"></script>
 <?php require __DIR__ . '/_foot.php'; ?>

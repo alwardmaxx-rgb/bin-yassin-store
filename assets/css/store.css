@@ -375,3 +375,8 @@ table.t th{color:var(--mut);font-size:13.5px}
   .hdr .wrap{justify-content:space-between}
 }
 @media (max-width:720px) and (prefers-reduced-motion:reduce){.tabbar a:active .ti{transform:none}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.facts h3{margin:0 0 6px;font-size:17px;font-weight:900;color:var(--head)}
+.facts p{margin:0;line-height:1.85;color:var(--ink2)}
+.facts a{color:var(--o);font-weight:800}
+.cat-intro{margin:0 0 16px;line-height:1.85;color:var(--ink2)}

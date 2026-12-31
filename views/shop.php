@@ -25,6 +25,7 @@
           </select>
         </form>
       </div>
+      <?php if ($intro !== ''): ?><p class="cat-intro"><?= nl2br(e($intro)) ?></p><?php endif; ?>
       <?php if ($products): ?>
         <div class="grid"><?php foreach ($products as $p) require __DIR__ . '/_card.php'; ?></div>
         <?= pager_html($pg, fn($i) => $qs(['page' => $i])) ?>

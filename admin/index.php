@@ -495,7 +495,7 @@ case 'categories':
             $name = mb_substr((string)input('name'), 0, 120);
             if ($name === '') flash('اكتب اسم القسم.', 'err');
             else {
-                $d = ['name' => $name, 'sort' => int_in('sort'), 'active' => input('active') ? 1 : 0, 'slug' => slugify($name, 'categories', $id)];
+                $d = ['name' => $name, 'sort' => int_in('sort'), 'active' => input('active') ? 1 : 0, 'slug' => slugify($name, 'categories', $id), 'description' => mb_substr((string)input('description'), 0, 2000)];
                 $id ? update('categories', $d, $id) : insert('categories', $d);
                 flash('تم حفظ القسم.');
             }
@@ -780,6 +780,26 @@ case 'integrations':
     }
     if (setting('cron_key', '') === '') set_setting('cron_key', bin2hex(random_bytes(16)));
     view('integrations', ['title' => 'الربط والرسائل']);
+    break;
+
+/* ================= الظهور في جوجل ومواقع الذكاء ================= */
+case 'seo':
+    if (is_post()) {
+        $bad = [];
+        foreach (['google_verify' => 'جوجل', 'bing_verify' => 'Bing'] as $k => $l) {
+            $code = verify_code((string)input($k));
+            if ($code === null) $bad[] = $l; else set_setting($k, $code);
+        }
+        foreach (['seo_title' => 120, 'store_city' => 60, 'store_address' => 250, 'store_hours' => 150, 'social_links' => 2000] as $k => $max) set_setting($k, mb_substr((string)input($k), 0, $max));
+        $bad ? flash('رمز ' . implode(' و', $bad) . ' غير صحيح ولم يُحفظ. انسخ وسم HTML كاملاً كما يظهر لك والصقه. بقية البيانات حُفظت.', 'err') : flash('تم الحفظ.');
+        redirect(aurl('seo'));
+    }
+    view('seo', ['title' => 'الظهور في جوجل ومواقع الذكاء', 'st' => [
+        'total' => (int)val('SELECT COUNT(*) FROM products WHERE active = 1'),
+        'nodesc' => (int)val("SELECT COUNT(*) FROM products WHERE active = 1 AND (description IS NULL OR description = '')"),
+        'noimg' => (int)val('SELECT COUNT(*) FROM products p WHERE active = 1 AND NOT EXISTS (SELECT 1 FROM product_images i WHERE i.product_id = p.id)'),
+        'zones' => count(zones()),
+    ]]);
     break;
 
 /* ================= المتاجر الشريكة ================= */

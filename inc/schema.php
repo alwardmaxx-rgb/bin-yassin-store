@@ -1,6 +1,6 @@
 <?php
 /** إنشاء الجداول تلقائياً عند أول تشغيل (يعمل مع SQLite و MySQL) */
-const SCHEMA_VERSION = '6';
+const SCHEMA_VERSION = '7';
 
 function ensure_schema(): void
 {
@@ -75,6 +75,7 @@ function ensure_schema(): void
                           'points_earned' => 'INT DEFAULT 0', 'phone_verified' => 'INT DEFAULT 0', 'session_key' => 'VARCHAR(64) NULL', 'anonymize' => 'INT DEFAULT 0'],
         'order_items' => ['cost' => 'INT DEFAULT 0'],
         'coupons'     => ['influencer' => 'VARCHAR(120) NULL', 'commission' => 'INT DEFAULT 0'],
+        'categories'  => ['description' => 'TEXT NULL'],
         'customers'   => ['points' => 'INT DEFAULT 0'],
     ];
     foreach ($cols as $t => $defs) {
