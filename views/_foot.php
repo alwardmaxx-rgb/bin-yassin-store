@@ -2,7 +2,7 @@
 <footer class="ftr">
   <div class="wrap">
     <div>
-      <img src="<?= asset('assets/img/logo-dark.png') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="66" height="64">
+      <img src="<?= asset('assets/img/logo-dark-sm.webp') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="66" height="64">
       <p><?= e(setting('footer_about', 'متجر بن ياسين للأدوات المنزلية. كل ما يحتاجه بيتك من أدوات المطبخ والتنظيف والتخزين بجودة عالية وأسعار مناسبة.')) ?></p>
     </div>
     <div>

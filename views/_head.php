@@ -4,16 +4,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title><?= e(($title ?? '') !== setting('store_name', 'بن ياسين') ? ($title ?? '') . ' | ' . setting('store_name', 'بن ياسين') : setting('store_name', 'بن ياسين') . ' | ' . setting('tagline', 'بيتك أسهل')) ?></title>
+<?php $store_n = setting('store_name', 'بن ياسين'); $ogt = $seo_title ?? (($title ?? '') !== '' && $title !== $store_n ? $title . ' | ' . $store_n : $store_n . ' | ' . setting('tagline', 'بيتك أسهل')); ?>
+<title><?= e($ogt) ?></title>
 <?php
 $md = $meta_desc ?? setting('meta_description', 'متجر بن ياسين للأدوات المنزلية: أدوات المطبخ والتنظيف والتخزين والتقديم بأفضل الأسعار.');
-$canon = site_url(preg_replace('#^' . preg_quote(base(), '#') . '#', '', strtok($_SERVER['REQUEST_URI'] ?? '/', '#')) ?: '/');
-$canon = preg_replace('/([?&])(cur|page|sort)=[^&]*&?/', '$1', $canon); $canon = rtrim($canon, '?&');
+// الرابط المعتمد بلا معاملات التتبع والترتيب والعملة
+$canon = abs_url($canonical ?? url(preg_replace('/[^a-z_]/', '', (string)($_GET['p'] ?? 'home')) ?: 'home'));
 $ogi = $og_image ?? abs_url(asset('assets/img/og.jpg'));
-$ogt = ($title ?? '') !== '' && ($title ?? '') !== setting('store_name', 'بن ياسين') ? $title . ' | ' . setting('store_name', 'بن ياسين') : setting('store_name', 'بن ياسين') . ' | ' . setting('tagline', 'بيتك أسهل');
 ?>
 <meta name="description" content="<?= e($md) ?>">
+<?php if (!empty($noindex)): ?><meta name="robots" content="noindex, follow">
+<?php else: ?><meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="<?= e($canon) ?>">
+<?php endif; ?>
+<?php foreach (['google-site-verification' => 'google_verify', 'msvalidate.01' => 'bing_verify'] as $mn => $mk): if (setting($mk, '') !== ''): ?><meta name="<?= $mn ?>" content="<?= e(setting($mk)) ?>">
+<?php endif; endforeach; ?>
 <meta property="og:type" content="<?= isset($p) && !empty($og_image) ? 'product' : 'website' ?>">
 <meta property="og:site_name" content="<?= e(setting('store_name', 'بن ياسين')) ?>">
 <meta property="og:locale" content="ar_YE">
@@ -45,13 +50,13 @@ $ogt = ($title ?? '') !== '' && ($title ?? '') !== setting('store_name', 'بن �
   <span class="tools">
   <button type="button" class="theme-t" id="themeT" aria-label="تبديل الوضع الفاتح والداكن" title="الوضع الفاتح / الداكن"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
   <span class="cur" aria-label="العملة">
-    <a href="?<?= e(http_build_query(['cur' => 'YER'])) ?>" class="<?= $cur === 'YER' ? 'on' : '' ?>">ر.ي</a>
-    <a href="?<?= e(http_build_query(['cur' => 'SAR'])) ?>" class="<?= $cur === 'SAR' ? 'on' : '' ?>">ر.س</a>
+    <a href="?<?= e(http_build_query(['cur' => 'YER'])) ?>" rel="nofollow" class="<?= $cur === 'YER' ? 'on' : '' ?>">ر.ي</a>
+    <a href="?<?= e(http_build_query(['cur' => 'SAR'])) ?>" rel="nofollow" class="<?= $cur === 'SAR' ? 'on' : '' ?>">ر.س</a>
   </span>
   </span>
 </div></div>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="<?= url() ?>" aria-label="<?= e(setting('store_name', 'بن ياسين')) ?>"><img class="lg-l" src="<?= asset('assets/img/logo-light.png') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="120" height="52"><img class="lg-d" src="<?= asset('assets/img/logo-dark.png') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="120" height="52"></a>
+  <a class="logo" href="<?= url() ?>" aria-label="<?= e(setting('store_name', 'بن ياسين')) ?>"><img class="lg-l" src="<?= asset('assets/img/logo-light-sm.webp') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="120" height="52"><img class="lg-d" src="<?= asset('assets/img/logo-dark-sm.webp') ?>" alt="<?= e(setting('store_name', 'بن ياسين')) ?>" width="120" height="52"></a>
   <form class="search" action="<?= base() ?>/index.php" role="search">
     <input type="hidden" name="p" value="shop">
     <label class="sr" for="q">ابحث</label>

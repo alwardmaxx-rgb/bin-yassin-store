@@ -6,6 +6,9 @@
     <div class="panel"><div class="hint" style="margin:0"><?= e($lbl) ?></div><div class="num" style="font-size:24px;font-weight:900;color:var(--head)"><?= e($n) ?></div></div>
     <?php endforeach; ?>
   </div>
+  <?php $ct = array_filter(['العنوان' => store_address_line(), 'أوقات الدوام' => setting('store_hours', '')]); if ($ct): ?>
+  <div class="panel" style="margin-top:18px"><?php foreach ($ct as $ck => $cv): ?><div><b><?= e($ck) ?>:</b> <?= e($cv) ?></div><?php endforeach; ?></div>
+  <?php endif; ?>
   <div class="flash flash-warn" style="margin-top:18px"><?= e(setting('security_note', 'لا نطلب أبداً بيانات البطاقة أو رمز التحقق عبر الهاتف أو الواتساب.')) ?></div>
 </div>
 <?php require __DIR__ . '/_foot.php'; ?>

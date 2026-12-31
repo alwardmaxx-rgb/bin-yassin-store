@@ -3,7 +3,7 @@
   <div class="crumbs"><a href="<?= url() ?>">الرئيسية</a> / <?php if ($cat): ?><a href="<?= url('shop', ['c' => $cat['id']]) ?>"><?= e($cat['name']) ?></a> / <?php endif; ?><?= e($p['name']) ?></div>
   <div class="pdp">
     <div class="gallery">
-      <div class="main"><img id="mainImg" src="<?= e(upload_url($images[0]['path'] ?? null)) ?>" alt="<?= e($p['name']) ?>" width="700" height="700"></div>
+      <div class="main"><img id="mainImg" src="<?= e(upload_url($images[0]['path'] ?? null)) ?>" alt="<?= e($p['name']) ?>" width="700" height="700" fetchpriority="high"></div>
       <?php if (count($images) > 1): ?>
       <div class="thumbs"><?php foreach ($images as $i => $im): ?><button type="button" class="<?= $i ? '' : 'on' ?>" data-src="<?= e(upload_url($im['path'])) ?>" aria-label="صورة <?= $i + 1 ?>"><img src="<?= e(upload_url($im['path'])) ?>" alt="" loading="lazy"></button><?php endforeach; ?></div>
       <?php endif; ?>

@@ -20,7 +20,10 @@ switch ($page) {
     case 'home':
         render('home', [
             'title'    => setting('store_name', 'بن ياسين'),
-            'jsonld'   => ['@context' => 'https://schema.org', '@type' => 'Store', 'name' => setting('store_name', 'بن ياسين'), 'url' => site_url('/'), 'telephone' => setting('phone_main', '785566940'), 'logo' => abs_url(asset('assets/img/logo-light.png')), 'currenciesAccepted' => 'YER, SAR', 'paymentAccepted' => 'Cash, Bank transfer'],
+            'seo_title' => seo_home_title(),
+            'meta_desc' => seo_home_desc(),
+            'jsonld'   => [store_ld(), ['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => setting('store_name', 'بن ياسين'), 'url' => site_url('/'), 'inLanguage' => 'ar']],
+            'facts'    => store_facts(categories()),
             'cats'     => categories(),
             'featured' => list_products(['featured' => 1], 8),
             'sale'     => list_products(['sale' => 1], 8),
@@ -35,11 +38,19 @@ switch ($page) {
               'sale' => input('sale') === '1', 'bundle' => input('bundle') === '1'];
         $cat = $f['category'] ? row('SELECT * FROM categories WHERE id = ? AND active = 1', [$f['category']]) : null;
         $pg = paginate(list_products($f, 0, 0, true), 24);
+        $title = $cat['name'] ?? ($f['q'] !== '' ? 'نتائج البحث' : ($f['sale'] ? 'العروض' : ($f['bundle'] ? 'الباقات' : 'كل المنتجات')));
+        $plain = $f['q'] === '' && $pg['page'] === 1;
+        $intro = $cat && $plain && !$f['sale'] && !$f['bundle'] ? category_intro($cat) : '';
+        $here = url('shop', array_filter(['c' => $cat['id'] ?? null, 'sale' => $f['sale'] ? 1 : null, 'bundle' => $f['bundle'] ? 1 : null, 'page' => $pg['page'] > 1 ? $pg['page'] : null]));
         render('shop', [
-            'title' => $cat['name'] ?? ($f['q'] !== '' ? 'نتائج البحث' : ($f['sale'] ? 'العروض' : ($f['bundle'] ? 'الباقات' : 'كل المنتجات'))),
+            'title' => $title, 'intro' => $intro, 'canonical' => $here,
+            'seo_title' => ($cat ? 'أسعار ' . $title . ' في ' . seo_place() : ($f['q'] !== '' || $f['sale'] || $f['bundle'] ? $title : 'كل الأدوات المنزلية وأسعارها في ' . seo_place()))
+                . ($pg['page'] > 1 ? ' - صفحة ' . $pg['page'] : '') . ' | ' . setting('store_name', 'بن ياسين'),
+            'noindex' => $f['q'] !== '' || !$pg['total'] || ($f['category'] && !$cat), // نتائج البحث والصفحات الفارغة لا تفيد الباحث
+            'jsonld' => $cat ? breadcrumb_ld([[$title, url('shop', ['c' => $cat['id']])]]) : null,
             'cat' => $cat, 'f' => $f, 'pg' => $pg, 'cats' => categories(),
             'products' => list_products($f, $pg['per'], $pg['offset']),
-        ]);
+        ] + ($intro !== '' ? ['meta_desc' => mb_strimwidth(preg_replace('/\s+/u', ' ', $intro), 0, 170, '…')] : []));
         break;
 
     /* ---------- صفحة المنتج ---------- */
@@ -100,7 +111,7 @@ switch ($page) {
             }
             redirect(url('cart'));
         }
-        render('cart', ['title' => 'سلة المشتريات', 's' => cart_summary()]);
+        render('cart', ['noindex' => true, 'title' => 'سلة المشتريات', 's' => cart_summary()]);
         break;
 
     /* ---------- إتمام الطلب ---------- */
@@ -161,7 +172,7 @@ switch ($page) {
                 }
             }
         }
-        render('checkout', ['title' => 'إتمام الطلب', 's' => $s, 'zones' => zones(), 'old' => $old + ['delivery_type' => $pickup ? 'pickup' : 'delivery', 'branch_id' => $branchId, 'use_points' => input('use_points') === '1'], 'errors' => $errors, 'methods' => $methods,
+        render('checkout', ['noindex' => true, 'title' => 'إتمام الطلب', 's' => $s, 'zones' => zones(), 'old' => $old + ['delivery_type' => $pickup ? 'pickup' : 'delivery', 'branch_id' => $branchId, 'use_points' => input('use_points') === '1'], 'errors' => $errors, 'methods' => $methods,
             'branches' => rows('SELECT * FROM branches WHERE active = 1 AND pickup = 1 ORDER BY sort, name'),
             'track' => ['begin_checkout', ['value' => $s['subtotal'] - $s['discount'], 'items' => count($s['lines'])]]]);
         break;
@@ -173,6 +184,7 @@ switch ($page) {
         $allowed = $o && (in_array((int)$o['id'], $_SESSION['my_orders'] ?? [], true) || ($c && (int)$o['customer_id'] === (int)$c['id']));
         if (!$allowed) { flash('أدخل رقم الطلب ورقم الجوال لعرض الطلب.', 'warn'); redirect(url('track')); }
         render('order', [
+            'noindex' => true,
             'title' => 'الطلب ' . $o['number'], 'o' => $o, 'new' => input('new') === '1',
             'track' => input('new') === '1' ? ['purchase', ['id' => $o['number'], 'value' => (int)$o['total']]] : null,
             'items' => rows('SELECT * FROM order_items WHERE order_id = ?', [$o['id']]),
@@ -194,7 +206,7 @@ switch ($page) {
                 $err = 'لم نجد طلباً بهذه البيانات.';
             }
         }
-        render('track', ['title' => 'تتبع الطلب', 'err' => $err]);
+        render('track', ['noindex' => true, 'title' => 'تتبع الطلب', 'err' => $err]);
         break;
 
     /* ---------- الحسابات ---------- */
@@ -233,7 +245,7 @@ switch ($page) {
                 }
             }
         }
-        render('auth', ['title' => $page === 'login' ? 'تسجيل الدخول' : 'حساب جديد', 'mode' => $page, 'err' => $err]);
+        render('auth', ['noindex' => true, 'title' => $page === 'login' ? 'تسجيل الدخول' : 'حساب جديد', 'mode' => $page, 'err' => $err]);
         break;
 
     case 'logout':
@@ -257,7 +269,7 @@ switch ($page) {
             flash('تم حفظ بياناتك.');
             redirect(url('account'));
         }
-        render('account', ['title' => 'حسابي', 'c' => $c, 'zones' => zones(),
+        render('account', ['noindex' => true, 'title' => 'حسابي', 'c' => $c, 'zones' => zones(),
             'orders' => rows('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC', [$c['id']]),
             'plog' => rows('SELECT * FROM points_log WHERE customer_id = ? ORDER BY id DESC LIMIT 15', [$c['id']])]);
         break;
@@ -281,7 +293,7 @@ switch ($page) {
                 $err = 'رقم الجوال أو كلمة المرور غير صحيحة.';
             }
         }
-        render('delete_account', ['title' => 'حذف الحساب', 'err' => $err]);
+        render('delete_account', ['noindex' => true, 'title' => 'حذف الحساب', 'err' => $err]);
         break;
 
     case 'capture':
@@ -334,11 +346,11 @@ switch ($page) {
     case 'page':
         $pgx = row('SELECT * FROM pages WHERE slug = ? AND active = 1', [(string)input('s')]);
         if (!$pgx) { http_response_code(404); render('404', ['title' => 'الصفحة غير موجودة']); break; }
-        render('page', ['title' => $pgx['title'], 'page' => $pgx, 'meta_desc' => mb_substr(preg_replace('/\s+/u', ' ', strip_tags(str_replace('## ', '', (string)$pgx['body']))), 0, 160)]);
+        render('page', ['title' => $pgx['title'], 'canonical' => url('page', ['s' => $pgx['slug']]), 'jsonld' => $pgx['slug'] === 'about' ? store_ld() : null, 'page' => $pgx, 'meta_desc' => mb_substr(preg_replace('/\s+/u', ' ', strip_tags(str_replace('## ', '', (string)$pgx['body']))), 0, 160)]);
         break;
 
     case 'contact':
-        render('contact', ['title' => 'تواصل معنا']);
+        render('contact', ['title' => 'تواصل معنا', 'jsonld' => store_ld(), 'meta_desc' => 'أرقام ' . setting('store_name', 'بن ياسين') . ' للأدوات المنزلية في ' . seo_place() . ': الطلبات ' . setting('phone_orders', '785566941') . '، وخدمة العملاء ' . setting('phone_service', '785566942') . '.']);
         break;
 
     default:

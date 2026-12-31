@@ -12,6 +12,7 @@
   <form class="card" method="post"><?= csrf_field() ?><input type="hidden" name="act" value="save"><input type="hidden" name="id" value="<?= (int)($edit['id'] ?? 0) ?>">
     <h2><?= $edit ? 'تعديل القسم' : 'قسم جديد' ?></h2>
     <div class="f"><label for="name">اسم القسم</label><input id="name" type="text" name="name" value="<?= e($edit['name'] ?? '') ?>" required></div>
+    <div class="f"><label for="description">وصف القسم (اختياري)</label><textarea id="description" name="description" style="min-height:70px"><?= e($edit['description'] ?? '') ?></textarea><div class="hint">يظهر أعلى صفحة القسم وفي نتائج جوجل. إن تركته فارغاً يُكتب تلقائياً من عدد المنتجات وأسعارها.</div></div>
     <div class="f"><label for="sort">الترتيب</label><input id="sort" type="number" name="sort" value="<?= (int)($edit['sort'] ?? 0) ?>"><div class="hint">الأصغر يظهر أولاً</div></div>
     <label class="chk"><input type="checkbox" name="active" value="1" <?= (int)($edit['active'] ?? 1) ? 'checked' : '' ?>> ظاهر في المتجر</label>
     <button class="btn btn-o" style="margin-top:10px">حفظ</button> <?php if ($edit): ?><a class="btn btn-g" href="<?= aurl('categories') ?>">إلغاء</a><?php endif; ?>
