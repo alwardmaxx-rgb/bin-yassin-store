@@ -742,7 +742,7 @@ case 'page_edit':
 /* ================= الربط والرسائل ================= */
 case 'integrations':
     $keys = ['sms_mode', 'sms_url', 'sms_method', 'sms_body', 'sms_content_type', 'sms_headers', 'sms_success', 'wa_token', 'wa_phone_id', 'wa_template', 'wa_lang', 'wa_otp_template', 'wa_otp_lang',
-             'ga4_id', 'meta_pixel'];
+             'ga4_id', 'meta_pixel', 'gemini_key'];
     foreach (array_keys(MSG_DEFAULTS) as $mk) $keys[] = 'msg_' . $mk;
     if (is_post()) {
         $act = input('act');
@@ -757,10 +757,17 @@ case 'integrations':
             redirect(aurl('integrations') . '#cron');
         }
         foreach ($keys as $k) if (isset($_POST[$k])) set_setting($k, mb_substr((string)$_POST[$k], 0, 3000));
-        foreach (['otp_enabled', 'api_enabled', 'abandoned_auto'] as $k) set_setting($k, input($k) ? '1' : '0');
+        foreach (['otp_enabled', 'api_enabled', 'abandoned_auto', 'sitt_on'] as $k) set_setting($k, input($k) ? '1' : '0');
         foreach (['new', 'confirmed', 'preparing', 'shipping', 'delivered', 'cancelled'] as $s) set_setting('msg_on_' . $s, input('msg_on_' . $s) ? '1' : '0');
         set_setting('abandoned_hours', (string)max(1, int_in('abandoned_hours', 3)));
+        set_setting('sitt_daily', (string)max(1, int_in('sitt_daily', 300)));
         flash('تم حفظ إعدادات الربط.');
+        if ($act === 'test_ai') {
+            $err = 'اكتب المفتاح أولاً.';
+            $o = sitt_ai_on() ? sitt_gemini([['role' => 'user', 'parts' => [['text' => 'اكتبي في reply تحية قصيرة، واتركي بقية الحقول فارغة.']]]], $err) : null;
+            flash($o ? 'الذكاء يعمل ✓ رد ست البيت: ' . mb_substr($o['reply'], 0, 150) : 'لم يعمل المفتاح: ' . $err, $o ? 'ok' : 'err');
+            redirect(aurl('integrations') . '#sitt');
+        }
         if (input('otp_enabled') && setting('sms_mode') === 'wa_cloud' && !otp_ready()) flash('رمز التحقق لن يُطلب من العملاء حتى تكتب اسم قالب رمز التحقق.', 'err');
         if ($act === 'test_msg' || $act === 'test_otp') {
             $to = normalize_phone((string)input('test_phone'));

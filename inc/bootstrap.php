@@ -40,6 +40,7 @@ require ROOT . '/inc/growth.php';
 require ROOT . '/inc/app.php';
 require ROOT . '/inc/delivery.php';
 require ROOT . '/inc/partners.php';
+require ROOT . '/inc/assistant.php';
 
 ensure_schema();
 ensure_default_pages();

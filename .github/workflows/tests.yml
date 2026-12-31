@@ -45,6 +45,9 @@ jobs:
       - name: اختبار واجهة المتاجر الشريكة
         run: python tests/partner_api_test.py
 
+      - name: اختبار مساعد ست البيت
+        run: python tests/assistant_test.py
+
       - name: حفظ لقطات الشاشة
         if: always()
         uses: actions/upload-artifact@v4

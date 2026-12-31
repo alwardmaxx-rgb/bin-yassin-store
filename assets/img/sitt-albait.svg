@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="ست البيت">
+  <style>
+    .eye{transform-box:fill-box;transform-origin:center;animation:b 4.6s infinite}
+    .arm{transform-origin:96px 104px;animation:w 4.6s ease-in-out infinite}
+    @keyframes b{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+    @keyframes w{0%,60%,100%{transform:rotate(0)}70%,86%{transform:rotate(9deg)}78%{transform:rotate(-5deg)}}
+    @media (prefers-reduced-motion:reduce){.eye,.arm{animation:none}}
+  </style>
+  <defs><clipPath id="c"><circle cx="60" cy="60" r="60"/></clipPath>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3CC"/><stop offset="1" stop-color="#FFB782"/></linearGradient></defs>
+  <g clip-path="url(#c)">
+    <rect width="120" height="120" fill="url(#g)"/>
+    <!-- الجسم والمريلة -->
+    <path d="M14 124c1-22 16-33 46-33s45 11 46 33z" fill="#0A2463"/>
+    <path d="M38 124l4-27c11 6 25 6 36 0l4 27z" fill="#fff"/>
+    <path d="M60 119c-7-5-9-8-9-11a4.6 4.6 0 0 1 9-1.5 4.6 4.6 0 0 1 9 1.5c0 3-2 6-9 11z" fill="#FC6901"/>
+    <!-- الحجاب -->
+    <path d="M60 11C35 11 23 30 24 54c.6 18 5 32 14 41 6 6 13 8 22 8s16-2 22-8c9-9 13.4-23 14-41C97 30 85 11 60 11z" fill="#13357F"/>
+    <path d="M33 86c8 11 17 15 27 15s19-4 27-15c1 9-3 16-10 20-10 5-24 5-34 0-7-4-11-11-10-20z" fill="#0A2463"/>
+    <path d="M60 20c-19 0-27 14-27 33 0 21 11 36 27 36s27-15 27-36c0-19-8-33-27-33z" fill="#FC6901"/>
+    <!-- الوجه -->
+    <path d="M60 25c-17 0-23.5 12-23.5 28.5C36.5 73 46.5 85.5 60 85.5S83.5 73 83.5 53.5C83.5 37 77 25 60 25z" fill="#F8CFA8"/>
+    <path d="M37 47c1-14 8-22 23-22s22 8 23 22c-4-9-12-14-23-14s-19 5-23 14z" fill="#4A2A1C"/>
+    <path d="M43.5 47.5c2.5-2.6 7-2.8 9.5-.8M67 46.7c2.5-2 7-1.8 9.5.8" fill="none" stroke="#4A2A1C" stroke-width="2.2" stroke-linecap="round"/>
+    <g class="eye"><ellipse cx="48.5" cy="56" rx="4.3" ry="5.3" fill="#2B1710"/><circle cx="50" cy="54" r="1.6" fill="#fff"/></g>
+    <g class="eye"><ellipse cx="71.5" cy="56" rx="4.3" ry="5.3" fill="#2B1710"/><circle cx="73" cy="54" r="1.6" fill="#fff"/></g>
+    <path d="M43.8 53.5l-2.6-2M76.2 53.5l2.6-2" stroke="#2B1710" stroke-width="1.8" stroke-linecap="round"/>
+    <ellipse cx="43" cy="66" rx="4.6" ry="3" fill="#F28C6B" opacity=".65"/><ellipse cx="77" cy="66" rx="4.6" ry="3" fill="#F28C6B" opacity=".65"/>
+    <path d="M58.5 62.5c.8 1.3 2.2 1.3 3 0" fill="none" stroke="#C98A5E" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M50.5 69c5 1.6 14 1.6 19 0-1 6.5-5 9-9.5 9s-8.5-2.5-9.5-9z" fill="#A32B2B"/><path d="M52.3 69.6c4.7 1.2 10.7 1.2 15.4 0-.4 1.9-1 2.6-1.6 3-3.7.8-8.5.8-12.2 0-.6-.4-1.2-1.1-1.6-3z" fill="#fff"/>
+    <!-- اليد والملعقة الخشبية -->
+    <g class="arm">
+      <path d="M101 98L104 54" stroke="#B9773E" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="104.5" cy="45" rx="7.5" ry="10.5" fill="#C98A4B"/><ellipse cx="104" cy="44" rx="4.3" ry="7" fill="#A9692F" opacity=".55"/>
+      <path d="M86 122c2-14 7-22 13-27l11 7c-2 8-5 14-7 22z" fill="#13357F"/>
+      <circle cx="101.5" cy="91" r="8" fill="#F8CFA8"/><path d="M97 88.5h8.5M97 92h8.5" stroke="#DDA477" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>
