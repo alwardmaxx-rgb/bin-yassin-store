@@ -1,6 +1,6 @@
 """اختبار «ست البيت»: البحث العربي، الأسعار، الذكاء (خادم وهمي)، الصوت والصورة والكاميرا، والواجهة على الجوال والكمبيوتر."""
 import subprocess, time, sqlite3, os, sys, shutil, re, json, threading, urllib.request, urllib.parse, http.cookiejar
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -17,10 +17,11 @@ class AI(BaseHTTPRequestHandler):
     def do_POST(self):
         calls.append((self.path, self.headers.get('x-goog-api-key'), json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
         code, o = answers.pop(0) if answers else (500, None)
+        if code == 'slow': time.sleep(11); return
         body = json.dumps({'candidates': [{'content': {'parts': [{'text': json.dumps(o, ensure_ascii=False)}]}}]} if code == 200 else {'error': {'message': 'quota'}}).encode()
         self.send_response(code); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
-ai = HTTPServer(('127.0.0.1', 0), AI)
+ai = ThreadingHTTPServer(('127.0.0.1', 0), AI)
 threading.Thread(target=ai.serve_forever, daemon=True).start()
 
 LOG = os.path.join(SHOTS, 'php-assistant.log')
@@ -116,9 +117,12 @@ try:
     calls.clear(); answers[:] = [(200, {'reply': '', 'product_ids': [], 'search': ['مقلى', 'طاوة']}), (200, {'reply': 'يشبه هذي', 'product_ids': [pid('مقلى')], 'search': []})]
     r = ask('', photo=JPG)
     ok('photo search in two steps', r['reply'] == 'يشبه هذي' and r['names'] == ['مقلى جرانيت مقاس 24'], r)
+    ok('photos start with the light model', all('lite' in x[0] for x in calls), [x[0] for x in calls])
     ok('photo sent both times', len(calls) == 2 and all(x[2]['contents'][-1]['parts'][0]['inlineData']['mimeType'] == 'image/jpeg' for x in calls))
     calls.clear(); answers[:] = [(429, None), (200, {'reply': 'من الثاني', 'product_ids': [], 'search': []})]
     ok('next model when quota ends', ask('براد')['reply'] == 'من الثاني' and calls[0][0] != calls[1][0])
+    calls.clear(); answers[:] = [('slow', None), (200, {'reply': 'بعد الانتظار', 'product_ids': [], 'search': []})]
+    t0 = time.time(); r = ask('براد'); ok('slow model is skipped', r['reply'] == 'بعد الانتظار' and time.time() - t0 < 11, (r, time.time() - t0))
     calls.clear(); answers[:] = [(400, None)]
     r = ask('براد'); ok('bad key falls back to normal search', len(calls) == 1 and r['ok'] and r['names'], r)
     answers[:] = []
