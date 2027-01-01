@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/intl.dart';
@@ -30,6 +31,13 @@ class AppState extends ChangeNotifier {
   /// طلبات تمت بدون حساب من هذا الجهاز، لمتابعتها لاحقاً.
   List<({String number, String phone})> guestOrders = [];
   ThemeMode themeMode = ThemeMode.system;
+
+  /// محادثة «ست البيت»، تبقى حتى يُغلق التطبيق.
+  List<SittMessage> sittLog = [];
+  bool sittBusy = false;
+
+  /// موافقة الزبون على إرسال كلامه وصوره إلى خدمة الذكاء. null قبل أن يختار.
+  bool? sittConsent;
   String? _currency;
 
   static Future<AppState> load(Api api) async {
@@ -56,6 +64,7 @@ class AppState extends ChangeNotifier {
     guestOrders = mapList(_json('guest_orders'), (o) => (number: o['number'] as String, phone: o['phone'] as String));
     themeMode = ThemeMode.values.asNameMap()[_prefs.getString('theme')] ?? ThemeMode.system;
     _currency = _prefs.getString('currency');
+    sittConsent = _prefs.getBool('sitt_ai');
     try {
       final c = _json('cache_config') as Json?;
       if (c != null) config = StoreConfig.fromJson(c);
@@ -136,6 +145,51 @@ class AppState extends ChangeNotifier {
   String money(int yer, {String? currency, double? rate}) => (currency ?? this.currency) == 'SAR'
       ? '${_cents.format(yer / (rate ?? config?.sarRate ?? 140))} ر.س'
       : '${_whole.format(yer)} ر.ي';
+
+  /* ---------- ست البيت ---------- */
+
+  void setSittConsent(bool v) {
+    sittConsent = v;
+    _prefs.setBool('sitt_ai', v);
+    notifyListeners();
+  }
+
+  void clearSitt() {
+    if (sittBusy) return;
+    sittLog = [];
+    notifyListeners();
+  }
+
+  /// يسأل «ست البيت» عن نص أو صورة ويضيف ردها إلى المحادثة، حتى لو خرج الزبون من الشاشة أثناء الانتظار.
+  Future<void> askSitt(String text, [Uint8List? photo]) async {
+    if (sittBusy || (text.isEmpty && photo == null)) return;
+    final ai = (config?.sittAi ?? false) && sittConsent == true;
+    final said = [for (final m in sittLog) if (!m.failed && m.text.isNotEmpty) {'r': m.mine ? 'me' : 'her', 't': m.text}];
+    final body = {'q': text, 'ai': ai, 'h': ai ? said.skip(max(0, said.length - 6)).toList() : <Json>[]};
+    sittBusy = true;
+    _sittAdd(SittMessage(text, mine: true, photo: photo));
+    try {
+      final j = photo == null ? await api.post('assistant', body, const Duration(seconds: 45)) : await api.postWithImage('assistant', body, 'photo', photo);
+      sittBusy = false;
+      _sittAdd(SittMessage(j['reply'] as String, items: mapList(j['items'], ProductSummary.fromJson)));
+    } on ApiException catch (e) {
+      sittBusy = false;
+      _sittAdd(SittMessage(e.message, failed: true));
+    }
+  }
+
+  void _sittAdd(SittMessage m) {
+    sittLog = [...sittLog, m];
+    notifyListeners();
+  }
+
+  /// يعيد إرسال آخر رسالة لم تصل.
+  Future<void> retrySitt() async {
+    if (sittBusy || sittLog.length < 2 || !sittLog.last.failed) return;
+    final m = sittLog[sittLog.length - 2];
+    sittLog = sittLog.sublist(0, sittLog.length - 2);
+    await askSitt(m.text, m.photo);
+  }
 
   /* ---------- الحساب ---------- */
 

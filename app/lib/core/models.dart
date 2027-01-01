@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'api.dart';
 
 List<T> mapList<T>(Object? v, T Function(Json) f) => [for (final e in (v as List? ?? const [])) f(e as Json)];
@@ -126,6 +128,18 @@ class HomeData {
   final List<({int id, String name, List<ProductSummary> items})> picks;
 }
 
+/// رسالة في محادثة «ست البيت».
+class SittMessage {
+  const SittMessage(this.text, {this.mine = false, this.photo, this.items = const [], this.failed = false});
+  final String text;
+  final bool mine;
+  final Uint8List? photo;
+  final List<ProductSummary> items;
+
+  /// تنبيه بأن الرسالة التي قبله لم يُرد عليها، ومعه زر إعادة المحاولة.
+  final bool failed;
+}
+
 class StoreConfig {
   StoreConfig.fromJson(Json j)
       : store = j['store'] as String,
@@ -140,6 +154,8 @@ class StoreConfig {
         freeOver = j['free_over'] as int? ?? 0,
         otpRequired = j['otp_required'] == true,
         pointValue = (j['points'] as Json?)?['value'] as int?,
+        sitt = j['assistant'] is Map,
+        sittAi = (j['assistant'] as Map?)?['ai'] == true,
         pages = mapList(j['pages'], (p) => (slug: p['slug'] as String, title: p['title'] as String)),
         securityNote = j['security_note'] as String? ?? '';
 
@@ -157,6 +173,10 @@ class StoreConfig {
 
   /// null عندما تكون نقاط الولاء متوقفة.
   final int? pointValue;
+
+  /// «ست البيت» مفعّلة في المتجر، وهل تعمل بالذكاء والصور.
+  final bool sitt;
+  final bool sittAi;
   final List<({String slug, String title})> pages;
   final String securityNote;
 }

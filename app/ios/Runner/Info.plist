@@ -33,9 +33,13 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>نحتاج الكاميرا لتصوير إيصال التحويل وإرفاقه مع طلبك.</string>
+	<string>نحتاج الكاميرا لتصوير إيصال التحويل وإرفاقه مع طلبك، أو لتصوير منتج وتبحث لك ست البيت عن مثله.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>نحتاج المايك لتقول لست البيت ما تبحث عنه بدل كتابته.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>نحتاج الوصول إلى الصور لترفق صورة إيصال التحويل مع طلبك.</string>
+	<string>نحتاج الوصول إلى الصور لترفق صورة إيصال التحويل مع طلبك، أو تختار صورة منتج للبحث عن مثله.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>نحوّل كلامك إلى نص لتبحث لك ست البيت في المتجر. قد تعالج Apple الصوت على خوادمها.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

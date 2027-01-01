@@ -60,7 +60,7 @@ class CategoriesScreen extends StatelessWidget {
             for (final c in d.categories) (icon: categoryIcon(c.name), title: c.name, count: c.count, page: ProductsScreen(title: c.name, filter: {'c': '${c.id}'})),
           ];
           return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
             itemCount: entries.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, i) {
