@@ -52,17 +52,17 @@ class Api {
     }
   }
 
-  Future<Json> post(String route, [Json body = const {}]) => _send(() => _client.post(
+  Future<Json> post(String route, [Json body = const {}, Duration timeout = _timeout]) => _send(() => _client.post(
         _uri(route),
         headers: {..._headers, 'Content-Type': 'application/json; charset=utf-8'},
         body: jsonEncode(body),
-      ));
+      ), timeout);
 
   Future<Json> postWithImage(String route, Json body, String field, List<int> bytes) => _send(() async {
         final req = http.MultipartRequest('POST', _uri(route))
           ..headers.addAll(_headers)
           ..fields['data'] = jsonEncode(body)
-          ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: 'receipt.jpg'));
+          ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: 'photo.jpg'));
         return http.Response.fromStream(await _client.send(req));
       }, const Duration(seconds: 90));
 

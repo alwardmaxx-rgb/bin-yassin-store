@@ -10,6 +10,7 @@ import 'cart_screen.dart';
 import 'categories_screen.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
+import 'sitt_screen.dart';
 
 /// الهيكل الرئيسي بخمسة تبويبات. كل تبويب يُبنى عند فتحه أول مرة ويحتفظ بمكانه.
 class Shell extends StatefulWidget {
@@ -73,7 +74,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final count = AppScope.of(context).cartCount;
+    final app = AppScope.of(context);
+    final count = app.cartCount;
     Widget cartIcon(IconData i) => Badge(isLabelVisible: count > 0, label: Text(count > 99 ? '99+' : '$count'), backgroundColor: orange, textColor: navy, child: Icon(i));
     const pages = [HomeScreen(), CategoriesScreen(), CartScreen(), FavoritesScreen(), AccountScreen()];
     return PopScope(
@@ -85,6 +87,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         body: IndexedStack(index: _tab, children: [
           for (var i = 0; i < pages.length; i++) _opened.contains(i) ? TickerMode(enabled: i == _tab, child: pages[i]) : const SizedBox.shrink(),
         ]),
+        // تختفي في السلة والحساب حتى لا تغطي أزرار الشراء
+        floatingActionButton: (app.config?.sitt ?? false) && const {Shell.home, Shell.categories, Shell.favorites}.contains(_tab) ? const SittButton() : null,
         bottomNavigationBar: DecoratedBox(
           decoration: BoxDecoration(border: Border(top: BorderSide(color: Brand.of(context).line))),
           child: NavigationBar(

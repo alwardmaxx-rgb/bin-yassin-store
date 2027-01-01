@@ -30,7 +30,7 @@ class FavoritesScreen extends StatelessWidget {
               builder: (context, items) {
                 final shown = [for (final id in favs) ...items.where((p) => p.id == id)];
                 if (shown.isEmpty) return const Message(icon: Icons.favorite_border_rounded, title: 'منتجات المفضلة لم تعد متاحة');
-                return GridView.builder(padding: const EdgeInsets.all(16), gridDelegate: productGrid(context), itemCount: shown.length, itemBuilder: (_, i) => ProductCard(shown[i]));
+                return GridView.builder(padding: const EdgeInsets.fromLTRB(16, 16, 16, 104), gridDelegate: productGrid(context), itemCount: shown.length, itemBuilder: (_, i) => ProductCard(shown[i]));
               },
             ),
     );

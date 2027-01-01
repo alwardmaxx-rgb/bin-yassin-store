@@ -372,31 +372,19 @@ function sitt_card(array $p): array
     ];
 }
 
-function sitt_handle(): never
+/** الرد على رسالة واحدة، للموقع والتطبيق: [رمز الحالة، الرد، المنتجات]. $who يميّز الزائر لحد الرسائل */
+function sitt_answer(string $text, mixed $file, array $history, string $who, bool $ai = true): array
 {
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
-    $out = function (string $reply, array $items = [], int $code = 200): never {
-        http_response_code($code);
-        echo json_encode(['ok' => $code === 200, 'reply' => $reply, 'items' => array_map('sitt_card', $items)], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-        exit;
-    };
-    if (!is_post() || !sitt_on()) $out('المساعد غير متاح الآن.', [], 404);
-    if (!hash_equals(csrf_token(), (string)input('_csrf'))) $out('انتهت صلاحية الصفحة. حدّثها ثم أعد المحاولة.', [], 419);
-    $sess = session_id();
-    session_write_close(); // حتى لا تنتظر بقية صفحات العميل رد الذكاء
-
-    $text = trim(mb_substr((string)input('q'), 0, 400));
+    $text = trim(mb_substr($text, 0, 400));
     $photo = null;
-    $f = $_FILES['photo'] ?? null;
-    if (is_array($f) && $f['error'] !== UPLOAD_ERR_NO_FILE) {
-        $info = is_string($f['tmp_name']) && $f['error'] === UPLOAD_ERR_OK && $f['size'] <= 4 * 1024 * 1024 ? @getimagesize($f['tmp_name']) : false;
-        if (!$info || !in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)) $out('ما قدرت أفتح الصورة. جرّب صورة ثانية.', [], 422);
-        $photo = [$info['mime'], base64_encode((string)file_get_contents($f['tmp_name']))];
+    if (is_array($file) && $file['error'] !== UPLOAD_ERR_NO_FILE) {
+        $info = is_string($file['tmp_name']) && $file['error'] === UPLOAD_ERR_OK && $file['size'] <= 4 * 1024 * 1024 ? @getimagesize($file['tmp_name']) : false;
+        if (!$info || !in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)) return [422, 'ما قدرت أفتح الصورة. جرّب صورة ثانية.', []];
+        $photo = [$info['mime'], base64_encode((string)file_get_contents($file['tmp_name']))];
     }
-    if ($text === '' && !$photo) $out('اكتب لي ايش تحتاج.', [], 422);
+    if ($text === '' && !$photo) return [422, 'اكتب لي ايش تحتاج.', []];
     // حد العنوان واسع لأن شبكات الجوال تجمع عملاء كثيرين خلف عنوان واحد
-    if (hit_limit('sitt:' . $sess, 25) || hit_limit('sitt-ip:' . client_ip(), 150)) $out('رسائل كثيرة ورا بعض. انتظر دقائق وارجع لي.', [], 429);
+    if (hit_limit('sitt:' . $who, 25) || hit_limit('sitt-ip:' . client_ip(), 150)) return [429, 'رسائل كثيرة ورا بعض. انتظر دقائق وارجع لي.', []];
 
     // ضغط اسم قسم من الأزرار الجاهزة: نعرض منتجاته مباشرة
     if (!$photo) {
@@ -404,18 +392,34 @@ function sitt_handle(): never
             if (sitt_norm($c['name']) !== sitt_norm($text)) continue;
             $items = array_filter(sitt_catalog(), fn($p) => $p['cat'] === $c['name']);
             usort($items, fn($a, $b) => [(int)$b['stock'] > 0, (bool)$b['image'], (int)$b['featured'], $b['id']] <=> [(int)$a['stock'] > 0, (bool)$a['image'], (int)$a['featured'], $a['id']]);
-            if ($items) $out('تفضل، هذا من قسم «' . $c['name'] . '»:', array_slice($items, 0, 8));
+            if ($items) return [200, 'تفضل، هذا من قسم «' . $c['name'] . '»:', array_slice($items, 0, 8)];
         }
     }
-    if (sitt_ai_on() && !hit_limit('sitt-ai', max(1, (int)setting('sitt_daily', '300')), 86400)) {
+    if ($ai && sitt_ai_on() && !hit_limit('sitt-ai', max(1, (int)setting('sitt_daily', '300')), 86400)) {
         $hist = [];
-        foreach (array_slice((array)json_decode((string)input('h'), true), -6) as $h) {
+        foreach (array_slice($history, -6) as $h) {
             if (!is_array($h) || !is_string($h['t'] ?? null) || trim($h['t']) === '') continue;
             $hist[] = ['role' => ($h['r'] ?? '') === 'me' ? 'user' : 'model', 'parts' => [['text' => mb_substr($h['t'], 0, 400)]]];
         }
         while ($hist && $hist[0]['role'] === 'model') array_shift($hist);
-        if ($ans = sitt_ai($text, $photo, $hist)) $out($ans[0], $ans[1]);
+        if ($ans = sitt_ai($text, $photo, $hist)) return [200, ...$ans];
     }
-    if ($photo && $text === '') $out('ما قدرت أتعرف على الصورة الآن. اكتب لي اسم الشيء وأدوّر لك عليه.');
-    $out(...sitt_local($text));
+    if ($photo && $text === '') return [200, 'ما قدرت أتعرف على الصورة الآن. اكتب لي اسم الشيء وأدوّر لك عليه.', []];
+    return [200, ...sitt_local($text)];
+}
+
+function sitt_handle(): never
+{
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $out = function (int $code, string $reply, array $items = []): never {
+        http_response_code($code);
+        echo json_encode(['ok' => $code === 200, 'reply' => $reply, 'items' => array_map('sitt_card', $items)], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        exit;
+    };
+    if (!is_post() || !sitt_on()) $out(404, 'المساعد غير متاح الآن.');
+    if (!hash_equals(csrf_token(), (string)input('_csrf'))) $out(419, 'انتهت صلاحية الصفحة. حدّثها ثم أعد المحاولة.');
+    $sess = session_id();
+    session_write_close(); // حتى لا تنتظر بقية صفحات العميل رد الذكاء
+    $out(...sitt_answer((string)input('q'), $_FILES['photo'] ?? null, (array)json_decode((string)input('h'), true), $sess));
 }

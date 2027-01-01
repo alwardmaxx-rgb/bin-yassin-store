@@ -5,7 +5,7 @@
  * رمز دخول العميل في الترويسة X-App-Token، ورقم الجهاز العشوائي في X-Device.
  *
  *  GET  ?r=config | home | products | product&id= | page&s=
- *  POST ?r=quote | order | otp | track | notify_me
+ *  POST ?r=quote | order | otp | track | notify_me | assistant
  *  POST ?r=register | login | logout | profile | password | delete_account
  *  GET  ?r=me | orders | order_view&n=
  */
@@ -237,6 +237,7 @@ switch ((string)($_GET['r'] ?? '')) {
             'branches' => array_map(fn($b) => ['id' => (int)$b['id'], 'name' => $b['name'], 'address' => (string)$b['address']], rows('SELECT * FROM branches WHERE active = 1 AND pickup = 1 ORDER BY sort, name')),
             'free_over' => (int)setting('free_shipping_over', '0'), 'otp_required' => otp_required(),
             'points' => points_on() ? ['value' => point_value(), 'per_1000' => (int)setting('points_per_1000', '10')] : null,
+            'assistant' => sitt_on() ? ['ai' => sitt_ai_on()] : null, // «ست البيت»
             'pages' => footer_pages(), 'security_note' => setting('security_note', 'لا نطلب أبداً بيانات البطاقة أو رمز التحقق عبر الهاتف أو الواتساب.'),
         ]);
 
@@ -376,6 +377,14 @@ switch ((string)($_GET['r'] ?? '')) {
         $ph = normalize_phone(body('phone', 30));
         $o = $ph !== '' ? row('SELECT * FROM orders WHERE number = ? AND phone = ?', [mb_strtoupper(body('number', 30)), $ph]) : null;
         $o ? out(['ok' => true, 'order' => order_out($o)]) : fail('لم نجد طلباً بهذه البيانات.', 404);
+
+    case 'assistant':
+        need_post();
+        if (!sitt_on()) fail('المساعد غير متاح الآن.', 404);
+        // ai = false لمن لم يوافق في التطبيق على إرسال كلامه إلى خدمة الذكاء
+        [$code, $reply, $items] = sitt_answer(body('q', 400), $_FILES['photo'] ?? null, is_array($BODY['h'] ?? null) ? $BODY['h'] : [],
+            'app:' . mb_substr((string)($_SERVER['HTTP_X_DEVICE'] ?? ''), 0, 64) . '|' . client_ip(), ($BODY['ai'] ?? false) === true);
+        $code === 200 ? out(['ok' => true, 'reply' => $reply, 'items' => product_cards($items)]) : fail($reply, $code);
 
     case 'review':
         need_post();

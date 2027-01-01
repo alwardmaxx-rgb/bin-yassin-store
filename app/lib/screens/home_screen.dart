@@ -39,7 +39,7 @@ class HomeScreen extends StatelessWidget {
           if (d.latest.isNotEmpty) ...[
             SliverToBoxAdapter(child: SectionTitle('وصل حديثاً', onMore: () => push(context, const ProductsScreen(title: 'كل المنتجات')))),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 104),
               sliver: SliverGrid.builder(gridDelegate: productGrid(context), itemCount: d.latest.length, itemBuilder: (_, i) => ProductCard(d.latest[i])),
             ),
           ] else

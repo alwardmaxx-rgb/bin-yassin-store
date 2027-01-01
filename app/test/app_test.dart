@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:binyasin/core/api.dart';
 import 'package:binyasin/core/app_state.dart';
 import 'package:binyasin/core/models.dart';
+import 'package:binyasin/core/voice.dart';
 import 'package:binyasin/main.dart';
 import 'package:binyasin/screens/home_screen.dart';
 import 'package:binyasin/screens/order_screen.dart';
+import 'package:binyasin/screens/sitt_screen.dart';
 import 'package:binyasin/widgets/common.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +33,7 @@ class FakeStore {
   late final client = MockClient((req) async {
     if (offline) throw http.ClientException('offline');
     final r = req.url.queryParameters['r']!;
-    final body = req.method == 'POST' && req.body.startsWith('{') ? jsonDecode(req.body) as Json : <String, dynamic>{...req.url.queryParameters};
+    final body = req.method == 'POST' && (req.headers['content-type'] ?? '').startsWith('application/json') ? jsonDecode(req.body) as Json : <String, dynamic>{...req.url.queryParameters};
     calls.add((r, body));
     final (code, data) = overrides[r]?.call(body) ?? (200, reply(r, body));
     return http.Response.bytes(utf8.encode(jsonEncode({'ok': code == 200, ...data})), code);
@@ -49,6 +51,7 @@ class FakeStore {
             'store': 'بن ياسين', 'whatsapp': '967785566941', 'phones': [{'label': 'الطلبات', 'number': '785566941'}], 'currency': 'YER', 'sar_rate': 140,
             'payments': [{'key': 'cod', 'label': 'الدفع عند الاستلام', 'desc': 'نقداً'}], 'wallets': '',
             'zones': [{'id': 1, 'name': 'صنعاء', 'fee': 500}], 'branches': <Json>[], 'free_over': 0, 'otp_required': false, 'points': null,
+            'assistant': {'ai': true},
             'pages': [{'slug': 'privacy', 'title': 'سياسة الخصوصية'}], 'security_note': '',
           },
         'home' => {
@@ -64,6 +67,7 @@ class FakeStore {
               'name': b['name'] ?? 'سارة', 'phone': b['phone'] ?? '', 'zone': 'صنعاء', 'address': b['address'] ?? '', 'items': <Json>[], 'whatsapp_url': null,
             },
           },
+        'assistant' => {'reply': 'تفضل:', 'items': [product(5, name: 'براد شاي')]},
         'me' || 'profile' => {'customer': customer},
         'login' || 'register' => {'token': 'tok', 'customer': customer},
         _ => <String, dynamic>{},
@@ -82,6 +86,26 @@ Future<AppState> start(WidgetTester t, FakeStore s, {Size size = const Size(390,
   await t.pumpWidget(BinYasinApp(app));
   await t.pumpAndSettle();
   return app;
+}
+
+class FakeVoice extends Voice {
+  FakeVoice(this.words);
+  final List<String> words;
+
+  @override
+  Future<bool> start(void Function(String text, bool done) on) async {
+    if (words.isEmpty) return false;
+    for (final w in words) {
+      on(w, w == words.last);
+    }
+    return true;
+  }
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  void cancel() {}
 }
 
 CartItem item(int pid, {int qty = 1}) => CartItem.fromJson(line(pid, qty));
@@ -273,6 +297,96 @@ void main() {
     expect(find.text('بحثت مؤخراً عن'), findsOneWidget);
   });
 
+  testWidgets('ست البيت: لا يُرسل شيء للذكاء قبل الموافقة، ثم تبحث وتضيف للسلة', (t) async {
+    final s = FakeStore();
+    final app = await start(t, s);
+    await t.tap(find.byType(SittButton));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Google Gemini'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await t.tap(find.text('موافق'));
+    await t.pumpAndSettle();
+    expect(find.text('كاميرا'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'ابغى براد');
+    await t.tap(find.byTooltip('إرسال'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'أرخص');
+    await t.testTextInput.receiveAction(TextInputAction.send);
+    await t.pumpAndSettle();
+    final sent = s.sent('assistant');
+    expect((sent[0]['q'], sent[0]['ai']), ('ابغى براد', true));
+    expect(sent[0]['h'], isEmpty);
+    expect(sent[1]['h'], [{'r': 'me', 't': 'ابغى براد'}, {'r': 'her', 't': 'تفضل:'}]);
+    await t.tap(find.byTooltip('أضف إلى السلة').hitTestable().last);
+    await t.pump();
+    expect(app.cart.single.pid, 5);
+    await t.pumpAndSettle(const Duration(seconds: 5));
+    await t.tap(find.byTooltip('خيارات المحادثة'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('مسح المحادثة'));
+    await t.pumpAndSettle();
+    expect(app.sittLog, isEmpty);
+  });
+
+  testWidgets('ست البيت: رفض الذكاء يخفي الصور ويبحث بدونه، والاختيار يُحفظ', (t) async {
+    final s = FakeStore();
+    await start(t, s);
+    await t.tap(find.byType(SittButton));
+    await t.pumpAndSettle();
+    await t.tap(find.text('بحث بدون ذكاء اصطناعي'));
+    await t.pumpAndSettle();
+    expect(find.text('كاميرا'), findsNothing);
+    await t.tap(find.text('فكرة هدية'));
+    await t.pumpAndSettle();
+    expect(s.sent('assistant').single['ai'], isFalse);
+    expect((await SharedPreferences.getInstance()).getBool('sitt_ai'), isFalse);
+  });
+
+  testWidgets('ست البيت: الصوت، والصورة، وإعادة المحاولة بعد انقطاع الإنترنت', (t) async {
+    SharedPreferences.setMockInitialValues({'device': 'x', 'sitt_ai': true});
+    final s = FakeStore();
+    final app = await start(t, s);
+    push(t.element(find.byType(NavigationBar)), SittScreen(voice: FakeVoice(['مقلى', 'مقلى كبير'])));
+    await t.pumpAndSettle();
+    await t.tap(find.text('تكلم'));
+    await t.pumpAndSettle();
+    expect(s.sent('assistant').single['q'], 'مقلى كبير');
+    final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    await app.askSitt('', png);
+    await t.pumpAndSettle();
+    expect(s.sent('assistant').length, 2);
+    expect(app.sittLog.last.items.single.id, 5);
+    s.offline = true;
+    await app.askSitt('قدر');
+    await t.pumpAndSettle();
+    s.offline = false;
+    await t.tap(find.text('إعادة المحاولة'));
+    await t.pumpAndSettle();
+    expect(s.sent('assistant').last['q'], 'قدر');
+    expect([for (final m in app.sittLog) if (m.failed) m], isEmpty);
+  });
+
+  testWidgets('ست البيت: المايك غير المتاح يعطي رسالة', (t) async {
+    SharedPreferences.setMockInitialValues({'device': 'x', 'sitt_ai': true});
+    final s = FakeStore();
+    await start(t, s);
+    push(t.element(find.byType(NavigationBar)), SittScreen(voice: FakeVoice([])));
+    await t.pumpAndSettle();
+    await t.tap(find.text('تكلم'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('المايك غير متاح'), findsOneWidget);
+    expect(s.sent('assistant'), isEmpty);
+    await t.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('ست البيت لا تظهر إذا أوقفها المتجر أو كان خادمه أقدم', (t) async {
+    final s = FakeStore();
+    s.overrides['config'] = (b) => (200, {...s.reply('config', b)}..remove('assistant'));
+    await start(t, s);
+    expect(find.byType(SittButton), findsNothing);
+  });
+
   for (final (size, text) in [(const Size(320, 568), 1.0), (const Size(360, 740), 2.0), (const Size(820, 1180), 1.0)]) {
     testWidgets('لا تخرج العناصر عن الشاشة ${size.width.toInt()} بحجم خط $text', (t) async {
       final app = await start(t, FakeStore(), size: size, text: text);
@@ -288,14 +402,33 @@ void main() {
       await t.tap(find.text('إتمام الطلب'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
+      push(t.element(find.byType(Scaffold).last), const SittScreen());
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('موافق'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('موافق'));
+      await t.pumpAndSettle();
+      await app.askSitt('ابغى براد شاي استيل كبير للضيوف');
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
     });
   }
 
   testWidgets('إرشادات الوصول: حجم الأزرار والتباين والتسميات', (t) async {
     final h = t.ensureSemantics();
-    await start(t, FakeStore());
+    final app = await start(t, FakeStore());
     await expectLater(t, meetsGuideline(androidTapTargetGuideline));
     await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(t, meetsGuideline(textContrastGuideline));
+    push(t.element(find.byType(NavigationBar)), const SittScreen());
+    await t.pumpAndSettle();
+    await expectLater(t, meetsGuideline(textContrastGuideline));
+    await t.tap(find.text('موافق'));
+    await t.pumpAndSettle();
+    await app.askSitt('براد');
+    await t.pumpAndSettle();
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
     await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(t, meetsGuideline(textContrastGuideline));
     h.dispose();

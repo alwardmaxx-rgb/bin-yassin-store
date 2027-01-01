@@ -136,6 +136,35 @@ try:
     ok('rate limit', codes[0] == 200 and codes[-1] == 429, codes)
     c.execute('delete from app_hits')
 
+    # تطبيق الجوال
+    def app(q, photo=None, ai=True, h=(), dev='d1', **kw):
+        data = json.dumps({'q': q, 'ai': ai, 'h': list(h)}); hd = {'X-Device': dev, 'Content-Type': 'application/json'}
+        b = data.encode()
+        if photo is not None:
+            hd['Content-Type'] = 'multipart/form-data; boundary=xXx'
+            b = (f'--xXx\r\nContent-Disposition: form-data; name="data"\r\n\r\n{data}\r\n--xXx\r\nContent-Disposition: form-data; name="photo"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + photo + b'\r\n--xXx--\r\n'
+        try: r = urllib.request.urlopen(urllib.request.Request(B + '/app-api.php?r=assistant', b, hd))
+        except urllib.error.HTTPError as e: r = e
+        j = json.loads(r.read()); j['_code'] = r.code; return j
+    conf = lambda: json.loads(urllib.request.urlopen(B + '/app-api.php?r=config').read())['assistant']
+    ok('app: config without key', conf() == {'ai': False})
+    r = app('ابغى براد شاي'); ok('app: local search with app product shape', r['ok'] and r['items'][0]['name'].startswith('براد') and isinstance(r['items'][0]['price'], int) and r['items'][0]['image'].startswith('http') and r['items'][0]['avail'] == 5, r)
+    setting('gemini_key', 'KEY-TEST'); calls.clear()
+    ok('app: config with key', conf() == {'ai': True})
+    r = app('براد', ai=False); ok('app: nothing sent to AI without consent', r['ok'] and r['items'] and not calls, r)
+    r = app('', photo=JPG, ai=False); ok('app: photo not sent without consent', r['ok'] and not calls, r)
+    answers[:] = [(200, {'reply': 'هذا يناسبك', 'product_ids': [b2, 99], 'search': []})]
+    r = app('براد', h=[{'r': 'me', 't': 'مرحبا'}, {'r': 'her', 't': 'حياك'}])
+    ok('app: AI answer with history', r['reply'] == 'هذا يناسبك' and [i['id'] for i in r['items']] == [b2] and len(calls[0][2]['contents']) == 3, r)
+    calls.clear(); answers[:] = [(200, {'reply': '', 'product_ids': [], 'search': ['مقلى']}), (200, {'reply': 'يشبه هذي', 'product_ids': [pid('مقلى')], 'search': []})]
+    r = app('', photo=JPG); ok('app: photo search', r['reply'] == 'يشبه هذي' and r['items'][0]['id'] == pid('مقلى') and 'inlineData' in calls[0][2]['contents'][-1]['parts'][0], r)
+    r = app('', photo=b'x'); ok('app: fake photo rejected', r['_code'] == 422 and r['error'], r)
+    ok('app: empty rejected', app(' ')['_code'] == 422)
+    codes = [app('براد', ai=False, dev='d2')['_code'] for _ in range(27)]; ok('app: rate limit', codes[0] == 200 and codes[-1] == 429, codes)
+    setting('sitt_on', '0'); ok('app: switched off', conf() is None and app('براد')['_code'] == 404); setting('sitt_on', '1')
+    setting('gemini_key', ''); calls.clear(); answers[:] = []; c.execute('delete from app_hits')
+    ok('privacy page names the AI provider', 'Google Gemini' in Web().get('/index.php?p=page&s=privacy'))
+
     # لوحة التحكم
     w = Web(); w.post('/admin/index.php?p=login', username='admin', password='Secret#2026')
     I = '/admin/index.php?p=integrations'
